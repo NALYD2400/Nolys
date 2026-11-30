@@ -52,7 +52,11 @@ impl MediaInfo {
 
     /// Pochette à utiliser pour le fond d'écran.
     pub fn active_cover(&self) -> &str {
-        if self.cover.is_empty() { &self.transient_cover } else { &self.cover }
+        if self.cover.is_empty() {
+            &self.transient_cover
+        } else {
+            &self.cover
+        }
     }
 }
 
@@ -65,8 +69,14 @@ pub struct Poll {
 /// Interroge SMTC puis, à défaut, les sessions audio (bloquant).
 pub fn poll_player() -> Poll {
     match smtc::poll() {
-        Some(raw) => Poll { media: Some(detection::enrich(raw)), source: "smtc" },
-        None => Poll { media: detection::wasapi_fallback(), source: "wasapi" },
+        Some(raw) => Poll {
+            media: Some(detection::enrich(raw)),
+            source: "smtc",
+        },
+        None => Poll {
+            media: detection::wasapi_fallback(),
+            source: "wasapi",
+        },
     }
 }
 
@@ -97,7 +107,11 @@ pub fn track_key(title: &str, artist: &str) -> String {
 
 fn is_browser_app(app_id: &str) -> bool {
     let id = app_id.to_lowercase();
-    ["chrome", "msedge", "edge", "firefox", "brave", "opera", "arc"].iter().any(|b| id.contains(b))
+    [
+        "chrome", "msedge", "edge", "firefox", "brave", "opera", "arc",
+    ]
+    .iter()
+    .any(|b| id.contains(b))
 }
 
 fn is_likely_browser_icon_cover(cover: &str) -> bool {
@@ -105,7 +119,10 @@ fn is_likely_browser_icon_cover(cover: &str) -> bool {
         return false;
     }
     let clean = cover.to_lowercase();
-    if clean.contains("google-chrome") || clean.contains("microsoft-edge") || clean.contains("firefox") {
+    if clean.contains("google-chrome")
+        || clean.contains("microsoft-edge")
+        || clean.contains("firefox")
+    {
         return true;
     }
     clean.starts_with("data:image/") && clean.len() < 14_000
@@ -119,7 +136,11 @@ fn describe_cover(cover: &str) -> String {
     if clean.starts_with("data:image/") {
         return format!("data:{}", cover.len());
     }
-    for (needle, label) in [("google-chrome", "chrome-icon"), ("microsoft-edge", "edge-icon"), ("firefox", "firefox-icon")] {
+    for (needle, label) in [
+        ("google-chrome", "chrome-icon"),
+        ("microsoft-edge", "edge-icon"),
+        ("firefox", "firefox-icon"),
+    ] {
         if clean.contains(needle) {
             return label.into();
         }
@@ -145,10 +166,18 @@ impl MediaTracker {
     pub fn new() -> Self {
         Self {
             current: MediaInfo::none(""),
-            advance_guard: AdvanceGuard { until: None, previous_cover: String::new(), previous_track_key: String::new() },
+            advance_guard: AdvanceGuard {
+                until: None,
+                previous_cover: String::new(),
+                previous_track_key: String::new(),
+            },
             playback_guard_until: None,
             expected_playing: None,
-            foreground: ForegroundCache { at: None, title: String::new(), process: String::new() },
+            foreground: ForegroundCache {
+                at: None,
+                title: String::new(),
+                process: String::new(),
+            },
             last_log_signature: String::new(),
         }
     }
@@ -180,17 +209,32 @@ impl MediaTracker {
     }
 
     fn foreground_window(&mut self) -> (String, String) {
-        if self.foreground.at.is_some_and(|at| at.elapsed() < Duration::from_millis(1200)) {
-            return (self.foreground.title.clone(), self.foreground.process.clone());
+        if self
+            .foreground
+            .at
+            .is_some_and(|at| at.elapsed() < Duration::from_millis(1200))
+        {
+            return (
+                self.foreground.title.clone(),
+                self.foreground.process.clone(),
+            );
         }
-        let (title, process) = process::foreground_window().map(|f| (f.title, f.name)).unwrap_or_default();
-        self.foreground = ForegroundCache { at: Some(Instant::now()), title: title.clone(), process: process.clone() };
+        let (title, process) = process::foreground_window()
+            .map(|f| (f.title, f.name))
+            .unwrap_or_default();
+        self.foreground = ForegroundCache {
+            at: Some(Instant::now()),
+            title: title.clone(),
+            process: process.clone(),
+        };
         (title, process)
     }
 
     /// Applique le résultat d'une interrogation du lecteur.
     pub fn apply(&mut self, poll: Poll) -> Outcome {
-        let Some(mut data) = poll.media else { return self.apply_no_media(poll.source) };
+        let Some(mut data) = poll.media else {
+            return self.apply_no_media(poll.source);
+        };
 
         let title = data.title.clone();
         let artist = data.artist.clone();
@@ -210,7 +254,11 @@ impl MediaTracker {
             if media.source.is_empty() {
                 media.source = "smtc".into();
             }
-            return Outcome { media, wallpaper_cover: None, cover_lookup: None };
+            return Outcome {
+                media,
+                wallpaper_cover: None,
+                cover_lookup: None,
+            };
         }
 
         if has_real_current && playback_guard && data.duration <= 0 {
@@ -231,9 +279,15 @@ impl MediaTracker {
             let new_app = data.app_id.to_lowercase().replace(".exe", "");
             let old_app = self.current.app_id.to_lowercase().replace(".exe", "");
             let spotify = new_app.contains("spotify") && old_app.contains("spotify");
-            let same_app = spotify || new_app == old_app || new_app.contains(&old_app) || old_app.contains(&new_app);
+            let same_app = spotify
+                || (!new_app.is_empty()
+                    && !old_app.is_empty()
+                    && (new_app == old_app
+                        || new_app.contains(&old_app)
+                        || old_app.contains(&new_app)));
             let (t, ct) = (title.to_lowercase(), self.current.title.to_lowercase());
-            if same_app || t.contains(&ct) || ct.contains(&t) {
+            if same_app || (!t.is_empty() && !ct.is_empty() && (t.contains(&ct) || ct.contains(&t)))
+            {
                 cover = self.current.cover.clone();
             }
         }
@@ -269,7 +323,11 @@ impl MediaTracker {
         }
 
         self.current = MediaInfo {
-            transient_cover: if cover.is_empty() { transient_cover } else { String::new() },
+            transient_cover: if cover.is_empty() {
+                transient_cover
+            } else {
+                String::new()
+            },
             cover,
             title,
             artist,
@@ -291,7 +349,9 @@ impl MediaTracker {
     }
 
     fn apply_no_media(&mut self, source: &str) -> Outcome {
-        if self.current.has_media() && (active(self.advance_guard.until) || active(self.playback_guard_until)) {
+        if self.current.has_media()
+            && (active(self.advance_guard.until) || active(self.playback_guard_until))
+        {
             let mut media = self.current.clone();
             if media.transient_cover.is_empty() {
                 media.transient_cover = media.cover.clone();
@@ -299,15 +359,24 @@ impl MediaTracker {
             if media.source.is_empty() {
                 media.source = source.into();
             }
-            return Outcome { media, wallpaper_cover: None, cover_lookup: None };
+            return Outcome {
+                media,
+                wallpaper_cover: None,
+                cover_lookup: None,
+            };
         }
         self.current = MediaInfo::none(source);
-        Outcome { media: self.current.clone(), wallpaper_cover: Some(String::new()), cover_lookup: None }
+        Outcome {
+            media: self.current.clone(),
+            wallpaper_cover: Some(String::new()),
+            cover_lookup: None,
+        }
     }
 
     /// Une pochette de secours est arrivée : on l'applique si la piste n'a pas changé.
     pub fn apply_found_cover(&mut self, requested_key: &str, cover: String) -> bool {
-        if cover.is_empty() || track_key(&self.current.title, &self.current.artist) != requested_key {
+        if cover.is_empty() || track_key(&self.current.title, &self.current.artist) != requested_key
+        {
             return false;
         }
         self.current.cover = cover;
@@ -341,5 +410,36 @@ impl MediaTracker {
             describe_cover(&m.transient_cover),
             m.window_title
         ));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::platform::smtc::RawMedia;
+
+    #[test]
+    fn wasapi_fallback_does_not_reuse_cover_when_previous_app_id_is_empty() {
+        let mut tracker = MediaTracker::new();
+        tracker.current = MediaInfo {
+            title: "First Track".into(),
+            artist: "First Artist".into(),
+            cover: "data:image/png;base64,old".into(),
+            app_id: String::new(),
+            ..MediaInfo::none("smtc")
+        };
+        let outcome = tracker.apply(Poll {
+            source: "wasapi",
+            media: Some(RawMedia {
+                title: "Second Song".into(),
+                artist: "Other Artist".into(),
+                cover: "data:image/png;base64,new".into(),
+                app_id: "vlc".into(),
+                is_playing: true,
+                progress: 0,
+                duration: 0,
+            }),
+        });
+        assert_eq!(outcome.media.cover, "data:image/png;base64,new");
     }
 }

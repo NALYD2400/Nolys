@@ -167,13 +167,13 @@ export const navigationMethods = {
             return true;
         }
         const mode = action === 'widgets' ? 'menu' : action;
-        if (!['music', 'music-history', 'menu', 'mixer', 'mic', 'control', 'settings', 'library', 'files', 'replay', 'timer'].includes(mode)) return false;
+        if (!['music', 'music-history', 'menu', 'mixer', 'mic', 'control', 'settings', 'library', 'files', 'replay', 'timer', 'network'].includes(mode)) return false;
         if (mode === 'files') { this.openFiles(); return true; }
         this.setMode(mode, { expand: true });
         return true;
     },
 
-    setMode(mode, { page, expand = false } = {}) {
+    setMode(mode, { page = undefined, expand = false } = {}) {
         if (mode === 'replay') { this.openReplay(); return; }
         if (mode === 'files') { this.openFiles(); return; }
         if (this.mode === 'files') {
@@ -253,14 +253,40 @@ export const navigationMethods = {
         if (this.isExpanded && this.mode === 'timer') this.syncTimerSize();
         this.syncReplaySatellite?.();
         if (this.mode !== 'replay' || !this.isExpanded) this.leaveReplay?.();
-        if (this.mode === 'files') { this.renderFiles(); return; }
-        if (this._filesHost) this.leaveFiles();
+        if (this.mode !== 'files' && this._filesHost) this.leaveFiles();
         if (this.mode !== 'library' || !this.isExpanded) this.leaveLibrary?.();
         if (this.mode !== 'music-history' || !this.isExpanded) this.leaveMusicHistory?.();
+        if (this.mode !== 'network' || !this.isExpanded) this.leaveNetwork?.();
         if (this.mode !== 'settings' || !this.isExpanded) this.leaveSettings?.();
         try { window.speechSynthesis.cancel(); } catch (e) {}
         // Une navigation manuelle annule aussi le retour automatique de l'ancienne alerte.
         if (this.mode !== 'notification' && this._notificationReturnState) this.clearNotification();
+
+        // Clear any active real-time system stats update interval before any early view return.
+        this._controlCleanup?.();
+        this._controlCleanup = null;
+        if (this.statsInterval) {
+            clearInterval(this.statsInterval);
+            this.statsInterval = null;
+        }
+        if (this._controlSliderCleanup) {
+            this._controlSliderCleanup();
+            this._controlSliderCleanup = null;
+        }
+
+        if (this.mode === 'files') {
+            if (!this._filesHost?.isConnected) {
+                this.content.innerHTML = '';
+                this._vizCanvas = null;
+                this.releaseGlassControls({ keepScene: this.hasGlassSurfaces() });
+            }
+            this.renderFiles();
+            this.syncMicActivity?.();
+            this.positionMicSatellite?.();
+            this.syncGlobalCoverAesthetics();
+            this.syncVisualizerActivity();
+            return;
+        }
 
         // Reset any inline sizing from dynamic modes (e.g. mixer/history autosize)
         try {
@@ -291,17 +317,6 @@ export const navigationMethods = {
         this._micSheet = null;
         this._micDragging = false;
 
-        // Clear any active real-time system stats update interval
-        this._controlCleanup?.();
-        this._controlCleanup = null;
-        if (this.statsInterval) {
-            clearInterval(this.statsInterval);
-            this.statsInterval = null;
-        }
-        if (this._controlSliderCleanup) {
-            this._controlSliderCleanup();
-            this._controlSliderCleanup = null;
-        }
         // Le contenu va être remplacé : chaque vue en verre réenregistre ses surfaces après rendu.
         this.releaseGlassControls({ keepScene: this.hasGlassSurfaces() });
 

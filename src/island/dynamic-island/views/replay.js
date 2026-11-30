@@ -53,7 +53,7 @@ export const replayView = {
         // défilant, garde la taille du module.
         const refit = () => {
             if (document.fullscreenElement) return;
-            const tab = host.shadowRoot?.querySelector('[role="tab"][aria-selected="true"]')?.dataset.tab;
+            const tab = host.shadowRoot?.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('data-tab');
             this.fitToContent(host, 'replay', Boolean(tab) && tab !== 'settings', 536);
         };
         this._replayController = mountReplay(host, {

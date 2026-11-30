@@ -24,7 +24,8 @@ export const notificationMethods = {
             this.filesNotify(`${title} — ${message}`);
             return;
         }
-        // Une alerte ne remplace pas le formulaire ou la collection en cours d’utilisation.
+        // Une alerte ne remplace pas le formulaire, la collection ou les réglages en cours d’utilisation.
+        if (this.mode === 'settings' && this.isExpanded) return;
         const panel = this.mode === 'library' ? this._libraryController : this.mode === 'music-history' ? this._historyController : null;
         if (panel) {
             panel.notify(`${title} — ${message}`);

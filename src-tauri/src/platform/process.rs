@@ -5,7 +5,9 @@ use std::path::Path;
 
 use windows::core::{BOOL, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
-use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST};
+use windows::Win32::Graphics::Gdi::{
+    GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+};
 use windows::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, Process32FirstW, Process32NextW, PROCESSENTRY32W, TH32CS_SNAPPROCESS,
 };
@@ -13,8 +15,9 @@ use windows::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowRect, GetWindowTextLengthW,
-    GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, IsZoomed, GWL_STYLE, GW_OWNER, WS_THICKFRAME,
+    EnumWindows, GetClassNameW, GetForegroundWindow, GetWindow, GetWindowLongPtrW, GetWindowRect,
+    GetWindowTextLengthW, GetWindowTextW, GetWindowThreadProcessId, IsWindowVisible, IsZoomed,
+    GWL_STYLE, GW_OWNER, WS_THICKFRAME,
 };
 
 /// Chemin complet de l'exécutable d'un processus.
@@ -23,7 +26,12 @@ pub fn exe_path(pid: u32) -> Option<String> {
         let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid).ok()?;
         let mut buffer = [0u16; 1024];
         let mut len = buffer.len() as u32;
-        let ok = QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(buffer.as_mut_ptr()), &mut len);
+        let ok = QueryFullProcessImageNameW(
+            handle,
+            PROCESS_NAME_WIN32,
+            PWSTR(buffer.as_mut_ptr()),
+            &mut len,
+        );
         let _ = CloseHandle(handle);
         ok.ok()?;
         Some(String::from_utf16_lossy(&buffer[..len as usize]))
@@ -33,21 +41,34 @@ pub fn exe_path(pid: u32) -> Option<String> {
 /// Nom du processus sans extension (comme `Process.ProcessName`).
 pub fn process_name(pid: u32) -> Option<String> {
     if let Some(path) = exe_path(pid) {
-        return Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned());
+        return Path::new(&path)
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned());
     }
-    snapshot_exe_name(pid).map(|name| name.trim_end_matches(".exe").trim_end_matches(".EXE").to_string())
+    snapshot_exe_name(pid).map(|name| {
+        name.trim_end_matches(".exe")
+            .trim_end_matches(".EXE")
+            .to_string()
+    })
 }
 
 /// Repli via un instantané ToolHelp (processus protégés).
 fn snapshot_exe_name(pid: u32) -> Option<String> {
     unsafe {
         let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
-        let mut entry = PROCESSENTRY32W { dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut entry = PROCESSENTRY32W {
+            dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
         let mut found = None;
         if Process32FirstW(snapshot, &mut entry).is_ok() {
             loop {
                 if entry.th32ProcessID == pid {
-                    let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+                    let len = entry
+                        .szExeFile
+                        .iter()
+                        .position(|&c| c == 0)
+                        .unwrap_or(entry.szExeFile.len());
                     found = Some(String::from_utf16_lossy(&entry.szExeFile[..len]));
                     break;
                 }
@@ -85,7 +106,9 @@ fn window_pid(hwnd: HWND) -> u32 {
 fn main_windows() -> Vec<HWND> {
     unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
         let list = &mut *(lparam.0 as *mut Vec<HWND>);
-        let unowned = GetWindow(hwnd, GW_OWNER).map(|owner| owner.0.is_null()).unwrap_or(true);
+        let unowned = GetWindow(hwnd, GW_OWNER)
+            .map(|owner| owner.0.is_null())
+            .unwrap_or(true);
         if unowned && IsWindowVisible(hwnd).as_bool() {
             list.push(hwnd);
         }
@@ -103,7 +126,9 @@ fn main_windows() -> Vec<HWND> {
 pub fn main_window_titles() -> HashMap<u32, String> {
     let mut titles = HashMap::new();
     for hwnd in main_windows() {
-        titles.entry(window_pid(hwnd)).or_insert_with(|| window_text(hwnd));
+        titles
+            .entry(window_pid(hwnd))
+            .or_insert_with(|| window_text(hwnd));
     }
     titles
 }
@@ -114,7 +139,10 @@ pub fn window_titles_for_process_name(name: &str) -> Vec<String> {
     let mut names: HashMap<u32, Option<String>> = HashMap::new();
     let mut titles = Vec::new();
     for (pid, title) in main_window_titles() {
-        let process = names.entry(pid).or_insert_with(|| process_name(pid)).clone();
+        let process = names
+            .entry(pid)
+            .or_insert_with(|| process_name(pid))
+            .clone();
         if process.map(|p| p.to_lowercase() == wanted).unwrap_or(false) {
             titles.push(title);
         }
@@ -143,16 +171,38 @@ pub struct ForegroundInfo {
     pub is_fullscreen: bool,
 }
 
+/// État géométrique de la fenêtre au premier plan sans énumérer tout le bureau.
+pub fn foreground_window_state() -> Option<ForegroundInfo> {
+    foreground_window_inner(false)
+}
+
 /// Fenêtre au premier plan + détection plein écran (tolérance de 2 px).
 pub fn foreground_window() -> Option<ForegroundInfo> {
+    foreground_window_inner(true)
+}
+
+fn foreground_window_inner(include_title: bool) -> Option<ForegroundInfo> {
     unsafe {
         let hwnd = GetForegroundWindow();
         if hwnd.0.is_null() {
             return None;
         }
         let pid = window_pid(hwnd);
-        let name = process_name(pid).unwrap_or_default();
-        let title = main_window_titles().remove(&pid).unwrap_or_else(|| window_text(hwnd));
+        let name = if include_title {
+            process_name(pid).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let title = if include_title {
+            let direct = window_text(hwnd);
+            if direct.is_empty() {
+                main_window_titles().remove(&pid).unwrap_or_default()
+            } else {
+                direct
+            }
+        } else {
+            String::new()
+        };
 
         let mut class_buffer = [0u16; 256];
         let class_len = GetClassNameW(hwnd, &mut class_buffer).max(0) as usize;
@@ -162,7 +212,10 @@ pub fn foreground_window() -> Option<ForegroundInfo> {
         let mut is_fullscreen = false;
         let mut rect = RECT::default();
         if GetWindowRect(hwnd, &mut rect).is_ok() {
-            let mut info = MONITORINFO { cbSize: std::mem::size_of::<MONITORINFO>() as u32, ..Default::default() };
+            let mut info = MONITORINFO {
+                cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+                ..Default::default()
+            };
             if !monitor.is_invalid() && GetMonitorInfoW(monitor, &mut info).as_bool() {
                 let m = info.rcMonitor;
                 const TOLERANCE: i32 = 2;
@@ -182,6 +235,13 @@ pub fn foreground_window() -> Option<ForegroundInfo> {
             is_fullscreen = style & WS_THICKFRAME.0 == 0;
         }
 
-        Some(ForegroundInfo { pid, name, title, class_name, monitor: monitor.0 as isize, is_fullscreen })
+        Some(ForegroundInfo {
+            pid,
+            name,
+            title,
+            class_name,
+            monitor: monitor.0 as isize,
+            is_fullscreen,
+        })
     }
 }

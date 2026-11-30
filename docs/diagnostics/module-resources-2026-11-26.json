@@ -1,0 +1,133 @@
+{
+  "manifest": {
+    "profile": "debug",
+    "sha256": "4e0fbe0aa96dfe1812aa74914927f689c023f136dfa4bf29134b46e40fb9381b",
+    "builtAt": "2026-11-26T10:43:34.986459Z",
+    "customProtocol": true,
+    "isolatedData": true
+  },
+  "logicalProcessors": 12,
+  "stages": [
+    {
+      "name": "idle",
+      "started": 1795689948222,
+      "ended": 1795689966224,
+      "count": 5,
+      "averageCpuOneCorePercent": 2.0574248973496045,
+      "averageCpuMachinePercent": 0.17145207477913366,
+      "averagePrivateMiB": 212.903125,
+      "privateStartMiB": 211.57421875,
+      "privateEndMiB": 214.67578125,
+      "peakPrivateMiB": 214.67578125,
+      "processCount": 7,
+      "averageGpu3dEnginePercentSum": 0
+    },
+    {
+      "name": "music-compact",
+      "started": 1795689971410,
+      "ended": 1795689989418,
+      "count": 5,
+      "averageCpuOneCorePercent": 29.973605683561924,
+      "averageCpuMachinePercent": 2.4978004736301607,
+      "averagePrivateMiB": 282.39140625,
+      "privateStartMiB": 281.77734375,
+      "privateEndMiB": 282.78125,
+      "peakPrivateMiB": 282.78125,
+      "processCount": 8,
+      "averageGpu3dEnginePercentSum": 0
+    },
+    {
+      "name": "music-expanded",
+      "started": 1795689994422,
+      "ended": 1795690012436,
+      "count": 5,
+      "averageCpuOneCorePercent": 18.381733324734235,
+      "averageCpuMachinePercent": 1.5318111103945196,
+      "averagePrivateMiB": 316.27421875,
+      "privateStartMiB": 318.4765625,
+      "privateEndMiB": 315.06640625,
+      "peakPrivateMiB": 318.4765625,
+      "processCount": 8,
+      "averageGpu3dEnginePercentSum": 0
+    },
+    {
+      "name": "settings",
+      "started": 1795690017443,
+      "ended": 1795690035448,
+      "count": 5,
+      "averageCpuOneCorePercent": 2.855018583894623,
+      "averageCpuMachinePercent": 0.2379182153245519,
+      "averagePrivateMiB": 302.92890625,
+      "privateStartMiB": 303.62109375,
+      "privateEndMiB": 302.41015625,
+      "peakPrivateMiB": 303.95703125,
+      "processCount": 8,
+      "averageGpu3dEnginePercentSum": 0
+    },
+    {
+      "name": "control",
+      "started": 1795690040464,
+      "ended": 1795690058476,
+      "count": 5,
+      "averageCpuOneCorePercent": 4.499271179253242,
+      "averageCpuMachinePercent": 0.37493926493777013,
+      "averagePrivateMiB": 347.8,
+      "privateStartMiB": 350.2421875,
+      "privateEndMiB": 332.65625,
+      "peakPrivateMiB": 356.53125,
+      "processCount": 8,
+      "averageGpu3dEnginePercentSum": 0
+    },
+    {
+      "name": "economy-music",
+      "started": 1795690063500,
+      "ended": 1795690081507,
+      "count": 5,
+      "averageCpuOneCorePercent": 2.0537797483044082,
+      "averageCpuMachinePercent": 0.17114831235870068,
+      "averagePrivateMiB": 303.60546875,
+      "privateStartMiB": 305.10546875,
+      "privateEndMiB": 302.75390625,
+      "peakPrivateMiB": 305.10546875,
+      "processCount": 8,
+      "averageGpu3dEnginePercentSum": 0
+    },
+    {
+      "name": "soak-music",
+      "started": 1795690086528,
+      "ended": 1795690146530,
+      "count": 22,
+      "averageCpuOneCorePercent": 18.42522510094415,
+      "averageCpuMachinePercent": 1.5354354250786786,
+      "averagePrivateMiB": 316.0662286931818,
+      "privateStartMiB": 318.0703125,
+      "privateEndMiB": 315.7890625,
+      "peakPrivateMiB": 318.0703125,
+      "processCount": 8,
+      "averageGpu3dEnginePercentSum": 0
+    },
+    {
+      "name": "idle-after-soak",
+      "started": 1795690151535,
+      "ended": 1795690169546,
+      "count": 6,
+      "averageCpuOneCorePercent": 2.21645670478764,
+      "averageCpuMachinePercent": 0.18470472539896998,
+      "averagePrivateMiB": 311.12890625,
+      "privateStartMiB": 310.14453125,
+      "privateEndMiB": 312.12109375,
+      "peakPrivateMiB": 312.12109375,
+      "processCount": 8,
+      "averageGpu3dEnginePercentSum": 0
+    }
+  ],
+  "limitations": [
+    "Binaire debug embarqué, pas une mesure de la version publiée.",
+    "WAV silencieux local, volume nul ; les niveaux audio système des autres applications ne sont pas contrôlés.",
+    "Détection média native exécutée ; données présentées contrôlées.",
+    "Somme des mémoires privées ; working set somme aussi des pages partagées.",
+    "GPU : somme des moteurs 3D des processus possédés, sans composition DWM.",
+    "Premier échantillon de chaque nouveau processus sans delta CPU ; transitions exclues des phases stables.",
+    "Autres applications du bureau non contrôlées."
+  ]
+}

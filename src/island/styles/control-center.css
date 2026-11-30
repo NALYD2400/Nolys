@@ -56,6 +56,8 @@
 .ic-widget-actions { display: flex; align-items: center; gap: 4px; flex: none; }
 .ic-widget-config, .ic-weather-retry { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; color: rgba(255,255,255,.82); border: 0; background: none; font: inherit; font-size: 14px; cursor: pointer; padding: 0; border-radius: calc((var(--widget-radius) - var(--widget-inset)) * var(--corner-k,1)); corner-shape: squircle; }
 .ic-widget-config:hover, .ic-weather-retry:hover { color: #fff; background: rgba(255,255,255,.08); }
+.ic-widget-config .module-art { --module-size: 17px; opacity: 0.85; }
+.ic-widget-config:hover .module-art { opacity: 1; }
 .ic-widget > :is(.ic-launchpad-card,.ic-stats-card,.ic-weather-card,.ic-machine-card,.ic-mixer-card) { border: 0; border-radius: 0; background: none; box-shadow: none; }
 .ic-volume-value { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); color: #fff; mix-blend-mode: difference; padding: 0; font-size: 11px; font-weight: 650; white-space: nowrap; font-variant-numeric: tabular-nums; pointer-events: none; }
 .ic-launchpad-card .ic-launchpad-btn { flex: 1; min-width: 0; width: auto; height: 50px; border-radius: 12px; flex-direction: column; gap: 5px; margin: 0 2px; }
@@ -81,6 +83,26 @@
 .ic-close i {
     font-size: 16px;
     line-height: 1;
+}
+
+.ic-action-btn .module-art,
+.ic-close .module-art {
+    --module-size: 19px;
+}
+
+.ic-action-btn .module-art > img,
+.ic-close .module-art > img {
+    opacity: 0.85;
+    transition: opacity 0.2s, filter 0.2s;
+}
+
+.ic-action-btn:hover .module-art > img,
+.ic-close:hover .module-art > img {
+    opacity: 1;
+}
+
+.ic-action-btn.power:hover .module-art > img {
+    filter: sepia(1) saturate(8) hue-rotate(-35deg) brightness(0.95);
 }
 
 .ic-close:hover {

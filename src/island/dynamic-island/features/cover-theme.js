@@ -92,7 +92,7 @@ export const coverThemeMethods = {
         const npCover = document.getElementById('ic-np-cover-img');
         if (!npCover || !artUrl) return;
 
-        if (npCover.tagName === 'IMG') {
+        if (npCover instanceof HTMLImageElement) {
             npCover.src = artUrl;
             return;
         }
@@ -260,7 +260,7 @@ export const coverThemeMethods = {
 
         // Update blurred background layer for instant feedback in any mode
         const bgLayer = document.querySelector('.island-bg-layer');
-        if (this.isExpanded && bgLayer) {
+        if (this.isExpanded && bgLayer instanceof HTMLElement) {
             const coverUrl = effectiveArt ? effectiveArt.replace(/\\/g, '/') : "";
             if (coverUrl && coverUrl.length > 0) {
                 bgLayer.style.backgroundImage = `url("${coverUrl}")`;
@@ -330,11 +330,11 @@ export const coverThemeMethods = {
 
         // Restore background layer
         const bgLayer = document.querySelector('.island-bg-layer');
-        if (bgLayer) {
+        if (bgLayer instanceof HTMLElement) {
             const islandConfig = readRecord('liquid_island_config');
             if (typeof islandConfig.bgImage === 'string' && offlineArt(islandConfig.bgImage)) {
                 bgLayer.style.backgroundImage = `url('${islandConfig.bgImage.replace(/\\/g, '/')}')`;
-                bgLayer.style.opacity = (islandConfig.imgOpacity || 100) / 100;
+                bgLayer.style.opacity = String((islandConfig.imgOpacity || 100) / 100);
                 bgLayer.style.filter = `blur(${islandConfig.blur ?? 30}px)`;
             } else {
                 bgLayer.style.backgroundImage = 'none';

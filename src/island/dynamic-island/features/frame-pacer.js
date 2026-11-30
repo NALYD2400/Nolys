@@ -59,23 +59,50 @@ export const framePacerMethods = {
             }
             if (animation.playState !== 'running' && animation.playState !== 'paused') continue;
             // L'animation garde sa position : on part de son temps actuel.
-            this._pacedAnimations.set(animation, { origin: now - (animation.currentTime || 0) });
+            this._pacedAnimations.set(animation, { origin: now - Number(animation.currentTime || 0) });
             animation.pause();
         }
-        if (this._pacedAnimations.size) this._startFramePacer();
+        if (this._pacedAnimations.size && !this._windowHidden) this._startFramePacer();
+    },
+
+    syncFramePacerHidden(hidden) {
+        if (hidden) {
+            if (this._pacerTimer || this._pacerRaf) {
+                this._pacerHiddenAt = performance.now();
+                clearTimeout(this._pacerTimer);
+                cancelAnimationFrame(this._pacerRaf);
+                this._pacerTimer = null;
+                this._pacerRaf = null;
+            }
+            return;
+        }
+        if (this._pacerHiddenAt) {
+            const delta = performance.now() - this._pacerHiddenAt;
+            this._pacerHiddenAt = 0;
+            for (const paced of this._pacedAnimations.values()) {
+                paced.origin += delta;
+            }
+        }
+        if (this._maxFps && this._pacedAnimations.size) {
+            this._startFramePacer();
+        }
     },
 
     _startFramePacer() {
-        if (this._pacerTimer || this._pacerRaf) return;
+        if (this._windowHidden || this._pacerTimer || this._pacerRaf) return;
         this._pacerLastTick = performance.now();
         this._pacerLastScan = this._pacerLastTick;
         const tick = () => {
             this._pacerRaf = null;
+            if (this._windowHidden) {
+                this._pacerHiddenAt ??= performance.now();
+                return;
+            }
             this._tickPacedAnimations();
-            if (!this._maxFps || !this._pacedAnimations.size) return;
+            if (!this._maxFps || !this._pacedAnimations.size || this._windowHidden) return;
             this._pacerTimer = setTimeout(() => {
                 this._pacerTimer = null;
-                this._pacerRaf = requestAnimationFrame(tick);
+                if (!this._windowHidden) this._pacerRaf = requestAnimationFrame(tick);
             }, Math.max(0, 1000 / this._maxFps - 4));
         };
         this._pacerRaf = requestAnimationFrame(tick);

@@ -1,7 +1,6 @@
 /** Visualiseur audio (canvas) branché sur le niveau WASAPI. */
 import { visualizerService } from '../../../services/AudioVisualizerService.js';
-import { ThemeService } from '../../../services/ThemeService.js';
-import { hexToRgb, rgbToHex } from '../helpers/color.js';
+import { hexToRgb } from '../helpers/color.js';
 
 export const visualizerMethods = {
     _startVisualizer() {
@@ -225,33 +224,5 @@ export const visualizerMethods = {
             }
         }
         ctx.shadowBlur = 0;
-
-        // Dynamic glow sync with cover color if vizColorMode is 'cover'
-        const vizColorMode = this._islandConfig.vizColorMode || 'cover';
-        if (vizColorMode === 'cover' && this._coverColors && this._islandConfig.glowEnabled !== false) {
-            const primaryHex = rgbToHex(this._coverColors.primary.r, this._coverColors.primary.g, this._coverColors.primary.b);
-            const primaryRgbStr = `${this._coverColors.primary.r}, ${this._coverColors.primary.g}, ${this._coverColors.primary.b}`;
-            const size = this._islandConfig.glowDensity || 20;
-            const island = document.getElementById('dynamic-island');
-            if (island) {
-                // Halo déjà posé tel quel (et personne n'y a touché depuis) : on ne réécrit pas le
-                // style 24 fois par seconde, ce qui recalculait le style et réveillait à chaque
-                // image l'observateur de la bulle d'activité.
-                const playing = Boolean(this.musicData && this.musicData.isPlaying);
-                const glowKey = `${primaryRgbStr}|${size}|${playing}`;
-                const glow = this._vizGlowApplied;
-                if (glow && glow.key === glowKey
-                    && island.style.getPropertyValue('--island-glow-rgb') === primaryRgbStr
-                    && island.style.boxShadow === glow.shadow) return;
-                island.style.setProperty('--island-glow-color', primaryHex);
-                island.style.setProperty('--island-glow-rgb', primaryRgbStr);
-                if (playing) {
-                    island.style.boxShadow = '';
-                } else {
-                    island.style.boxShadow = ThemeService.buildIslandShadow(size, primaryRgbStr, true);
-                }
-                this._vizGlowApplied = { key: glowKey, shadow: island.style.boxShadow };
-            }
-        }
     },
 };

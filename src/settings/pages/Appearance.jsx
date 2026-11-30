@@ -17,19 +17,16 @@ export default function Appearance({ store }) {
             <IslandPreview ref={preview} settings={settings} cover={cover} />
             <Card title="Matériau">
                 <ChoiceGrid value={settings.materialStyle} options={MATERIAL_OPTIONS} onChange={(materialStyle) => update({ materialStyle })} />
-                {/* Métal et Holo ont leur propre fond opaque : l'opacité n'agit que sur le Verre. */}
-                <Reveal when={settings.materialStyle === 'glass'}>
-                    <SliderRow
-                        label="Opacité"
-                        description="Transparence du fond de l’Island."
-                        value={settings.opacity}
-                        min={50}
-                        max={100}
-                        format={(v) => `${Math.round(v)} %`}
-                        onPreview={(v) => previewVar('--pv-opacity', v / 100)}
-                        onChange={(opacity) => update({ opacity: Math.round(opacity) })}
-                    />
-                </Reveal>
+                <SliderRow
+                    label="Opacité"
+                    description="Transparence du fond de l’Island, des bulles d’activité et du menu du clic droit."
+                    value={settings.opacity}
+                    min={50}
+                    max={100}
+                    format={(v) => `${Math.round(v)} %`}
+                    onPreview={(v) => previewVar('--island-opacity', v / 100)}
+                    onChange={(opacity) => update({ opacity: Math.round(opacity) })}
+                />
                 <SliderRow
                     label="Flou de la pochette"
                     description="Pochette floutée derrière la pilule et le lecteur."

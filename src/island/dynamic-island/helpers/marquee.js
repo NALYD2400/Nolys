@@ -17,7 +17,7 @@ export function applyLoopMarquee(box, text, overflow = textWidth(text) - box.cli
         return false;
     }
     const width = textWidth(text);
-    const copy = text.cloneNode(true);
+    const copy = /** @type {HTMLElement} */ (text.cloneNode(true));
     copy.setAttribute('aria-hidden', 'true');
     copy.classList.add('marquee-copy');
     copy.style.marginLeft = `${GAP}px`;

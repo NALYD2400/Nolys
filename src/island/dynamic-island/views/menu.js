@@ -3,6 +3,7 @@ import { visibleMenuEntries, moduleMenuSize } from '../../../shared/menu-config.
 import { ipcRenderer } from '../../../shared/ipc.js';
 import { escapeHtml } from '../helpers/format.js';
 import { renderModuleArtwork } from '../../../shared/module-art.js';
+import { applyMenuWindowsIcons } from '../../../shared/shortcut-art.js';
 
 export const menuView = {
     /** Calculé avant le ressort, sans dépendre du contenu de la vue précédente. */
@@ -48,6 +49,7 @@ export const menuView = {
                 <span>${escapeHtml(entry.shortLabel || entry.label)}</span>
             </button>`).join('')}
         </div>`;
+        applyMenuWindowsIcons(this.content, entries, 'data-menu-id');
         this.content.querySelector('.island-menu-grid').addEventListener('click', event => {
             event.stopPropagation();
             const button = event.target.closest('[data-menu-id]');

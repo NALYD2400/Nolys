@@ -408,7 +408,8 @@ mod tests {
             "[D3D11VA] Using device AMD Radeon".into(),
             "Input #0, lavfi, from ddagrab".into(),
         ]);
-        let message = "La capture s’est arrêtée car le traitement du son est bloqué. Relancez la capture.";
+        let message =
+            "La capture s’est arrêtée car le traitement du son est bloqué. Relancez la capture.";
         assert_eq!(capture_failure(message, &diagnostics), message);
     }
     /// Explicit opt-in: this test captures the desktop and (optionally) system sound.
@@ -465,7 +466,12 @@ mod tests {
             store.snapshot().error
         );
         // Run past the replay limit; REC must keep growing while the ring rolls over.
-        let recording_seconds = std::env::var("NOLYS_REPLAY_TEST_RECORDING_SECONDS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(0).min(14400).max(replay_seconds as u64 + 4);
+        let recording_seconds = std::env::var("NOLYS_REPLAY_TEST_RECORDING_SECONDS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0)
+            .min(14400)
+            .max(replay_seconds as u64 + 4);
         let deadline = Instant::now() + Duration::from_secs(recording_seconds);
         while Instant::now() < deadline {
             let s = store.snapshot();

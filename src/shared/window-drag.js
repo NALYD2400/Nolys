@@ -29,7 +29,7 @@ export function enableWindowDragging() {
         if (event.button !== 0 || event.detail > 1) return;
         // En mode placement, le glisser est géré par features/preferences.js (bindLayoutDrag).
         if (document.body.classList.contains('layout-edit-mode')) return;
-        if (!isDragRegion(event.target)) return;
+        if (!(event.target instanceof Element) || !isDragRegion(event.target)) return;
         native.startDragging().catch(() => {});
     });
 }

@@ -13,7 +13,7 @@ export const HOTKEY_ACTIONS = [
     { id: 'openMusic', group: 'Island', label: 'Ouvrir le lecteur', accelerator: 'Ctrl+Alt+1' },
     { id: 'openControl', group: 'Island', label: 'Ouvrir le centre de contrôle', accelerator: 'Ctrl+Alt+2' },
     { id: 'openMic', group: 'Island', label: 'Ouvrir le retour micro', accelerator: 'Ctrl+Alt+3' },
-    { id: 'openMixer', group: 'Island', label: 'Ouvrir le mixer', accelerator: 'Ctrl+Alt+4' },
+    { id: 'openMixer', group: 'Island', label: 'Ouvrir le mélangeur', accelerator: 'Ctrl+Alt+4' },
     { id: 'mediaToggle', group: 'Musique', label: 'Lecture / pause', accelerator: 'Ctrl+Alt+K' },
     { id: 'mediaPrev', group: 'Musique', label: 'Titre précédent', accelerator: 'Ctrl+Alt+J' },
     { id: 'mediaNext', group: 'Musique', label: 'Titre suivant', accelerator: 'Ctrl+Alt+L' },

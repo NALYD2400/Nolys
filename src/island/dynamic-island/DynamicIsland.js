@@ -42,7 +42,7 @@ export class DynamicIsland {
         window.island = this; // Bind globally for absolute safety!
         this.el = document.getElementById('dynamic-island');
         this.dragSurface = document.getElementById('layout-drag-surface');
-        this.content = this.el.querySelector('.island-content');
+        this.content = /** @type {HTMLElement} */ (this.el.querySelector('.island-content'));
         this.isExpanded = false;
         this.isPlaying = false;
         this.mode = 'music';

@@ -21,7 +21,7 @@ export function createReplaySelects(root, on) {
         return true;
     }
     function focusOption(index) {
-        const options = [...menu.querySelectorAll('[role="option"]')];
+        const options = /** @type {HTMLElement[]} */ ([...menu.querySelectorAll('[role="option"]')]);
         if (!options.length) return;
         active = (index + options.length) % options.length;
         options.forEach((option, i) => { option.tabIndex = i === active ? 0 : -1; });
@@ -63,7 +63,7 @@ export function createReplaySelects(root, on) {
         menu.replaceChildren(...options.map((option, index) => {
             const item = document.createElement('button');
             item.type = 'button'; item.setAttribute('role', 'option');
-            item.setAttribute('aria-selected', String(option.selected)); item.dataset.optionIndex = index;
+            item.setAttribute('aria-selected', String(option.selected)); item.dataset.optionIndex = String(index);
             item.textContent = option.textContent; item.title = option.textContent; item.dataset.value = option.value;
             return item;
         }));
@@ -99,7 +99,8 @@ export function createReplaySelects(root, on) {
             const options = [...opened.select.options].filter(option => !option.disabled);
             if (!options.length) { close(true); return; }
             if (optionSignature(options) !== optionsSignature) {
-                const value = menu.children[active]?.dataset.value;
+                const activeEl = menu.children[active];
+                const value = activeEl instanceof HTMLElement ? activeEl.dataset.value : undefined;
                 fillOptions(options); position();
                 const index = options.findIndex(option => option.value === value);
                 focusOption(index >= 0 ? index : Math.max(0, options.findIndex(option => option.selected)));

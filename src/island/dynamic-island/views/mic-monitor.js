@@ -28,7 +28,7 @@ export const micMonitorView = {
 
     renderMicMonitor() {
         const previous = this.content.querySelector('.mic-view');
-        const focusedControl = previous?.contains(document.activeElement) ? document.activeElement.dataset.mic : null;
+        const focusedControl = previous?.contains(document.activeElement) ? document.activeElement?.getAttribute('data-mic') : null;
         const status = this.micStatus || { config: {} };
         const config = status.config;
         const enabled = Boolean(config.enabled);
@@ -59,8 +59,8 @@ export const micMonitorView = {
                         <span class="mic-title-main">Retour micro</span>
                         <span class="mic-title-state"><span class="mic-state-dot"></span>${escapeHtml(state)}</span>
                     </div>
-                    <button class="mic-icon-btn" data-mic="settings" title="Plus de réglages (balance, latence, seuil)"><i class="ph ph-sliders-horizontal"></i></button>
-                    <button class="mic-icon-btn" data-mic="back" title="Centre de contrôle"><i class="ph ph-squares-four"></i></button>
+                    <button class="mic-icon-btn" data-mic="settings" title="Plus de réglages (balance, latence, seuil)">${renderModuleArtwork('settings')}</button>
+                    <button class="mic-icon-btn" data-mic="back" title="Centre de contrôle">${renderModuleArtwork('control')}</button>
                     <button class="mic-switch ${enabled ? 'on' : ''}" data-mic="toggle" role="switch" aria-checked="${enabled}" aria-label="Retour micro" title="${enabled ? 'Couper le retour' : 'Activer le retour'}">
                         <span class="mic-switch-knob"></span>
                     </button>
@@ -275,39 +275,43 @@ export const micMonitorView = {
             sheet.inert = true;
             this._micSheet = null;
             setTimeout(() => sheet.remove(), 220);
-            view.querySelector(`[data-mic="${kind}"]`)?.focus();
+            const trigger = view.querySelector(`[data-mic="${kind}"]`);
+            if (trigger instanceof HTMLElement) trigger.focus();
         };
         sheet.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (!(e.target instanceof Element)) return;
             if (e.target.closest('[data-close]')) return close();
             const item = e.target.closest('.mic-sheet-item');
-            if (!item) return;
+            if (!(item instanceof HTMLElement)) return;
             this._micSheet = null;
             sheet.remove();
             this.setMicMonitor({ [key]: item.dataset.id });
-            this.content.querySelector(`[data-mic="${kind}"]`)?.focus();
+            const trigger = this.content.querySelector(`[data-mic="${kind}"]`);
+            if (trigger instanceof HTMLElement) trigger.focus();
         });
         this._micSheet = sheet;
         view.appendChild(sheet);
         sheet.setAttribute('role', 'dialog');
         sheet.setAttribute('aria-modal', 'true');
         sheet.setAttribute('aria-label', kind === 'input' ? 'Choisir le micro' : 'Choisir la sortie du retour');
-        sheet.querySelector('.mic-sheet-item.on, .mic-sheet-item')?.focus();
+        const initialFocus = sheet.querySelector('.mic-sheet-item.on, .mic-sheet-item');
+        if (initialFocus instanceof HTMLElement) initialFocus.focus();
         sheet.addEventListener('keydown', event => {
             event.stopPropagation();
             if (event.key === 'Escape') { event.preventDefault(); close(); }
             if (event.key === 'Tab') {
                 const items = [...sheet.querySelectorAll('button')];
                 const first = items[0], last = items.at(-1);
-                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+                if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
+                else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
             }
             if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
                 event.preventDefault();
                 const items = [...sheet.querySelectorAll('button')];
-                const index = items.indexOf(document.activeElement);
+                const index = document.activeElement instanceof HTMLButtonElement ? items.indexOf(document.activeElement) : -1;
                 const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
-                items[next].focus();
+                items[next]?.focus();
             }
         });
     },

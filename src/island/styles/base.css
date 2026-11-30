@@ -41,7 +41,6 @@
 
 #dynamic-island {
     /* Custom fluid dark crystal settings */
-    --island-bg: rgba(10, 10, 15, 0.92);
     --island-glow-size: 20px;
     --island-glow-rgb: 0, 243, 255;
     --island-glow-opacity: 1;
@@ -93,10 +92,6 @@
 
 /* 2. Métal Brossé Sombre */
 #dynamic-island.material-metal {
-    background: repeating-linear-gradient(90deg, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 4px),
-                linear-gradient(135deg, #101012 0%, #1a1a1d 50%, #121214 100%) !important;
-    backdrop-filter: blur(var(--island-blur));
-    -webkit-backdrop-filter: blur(var(--island-blur));
     border-top: 1px solid rgba(255, 255, 255, 0.28) !important;
     border-left: 1px solid rgba(255, 255, 255, 0.16) !important;
     border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -109,15 +104,9 @@
         0 0 0 1px rgba(var(--island-glow-rgb), calc(0.22 * var(--island-glow-opacity))) !important;
 }
 
-/* 3. Reflets Holographiques */
-#dynamic-island.material-holo {
-    background: linear-gradient(135deg, rgba(12, 10, 24, 0.82) 0%, rgba(18, 12, 36, 0.82) 100%) !important;
-    backdrop-filter: blur(var(--island-blur));
-    -webkit-backdrop-filter: blur(var(--island-blur));
-    position: relative;
-}
-
-#dynamic-island.material-holo::before {
+/* 3. Reflets holographiques de la capsule et du clic droit. */
+#dynamic-island.material-holo::before,
+:root[data-island-material="holo"] .context-menu::before {
     content: '';
     position: absolute;
     top: 0; left: 0; right: 0; bottom: 0;
@@ -135,6 +124,23 @@
     0% { background-position: 0% 50% }
     50% { background-position: 100% 50% }
     100% { background-position: 0% 50% }
+}
+
+body.motion-sober #dynamic-island.material-holo::before,
+body.motion-sober .context-menu::before {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #dynamic-island.material-holo::before,
+    .context-menu::before {
+        animation: none;
+    }
+}
+
+body.eco-mode #dynamic-island.material-holo::before,
+body.eco-mode .context-menu::before {
+    display: none;
 }
 
 /* 4. Film Grain Cinematic Overlay */

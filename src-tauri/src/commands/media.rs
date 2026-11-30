@@ -12,10 +12,17 @@ const POLL_TIMEOUT: Duration = Duration::from_millis(600);
 
 #[tauri::command]
 pub async fn get_media_info(app: AppHandle) -> MediaInfo {
-    let poll = tokio::time::timeout(POLL_TIMEOUT, tauri::async_runtime::spawn_blocking(media::poll_player)).await;
+    let poll = tokio::time::timeout(
+        POLL_TIMEOUT,
+        tauri::async_runtime::spawn_blocking(media::poll_player),
+    )
+    .await;
     let poll = match poll {
         Ok(Ok(poll)) => poll,
-        _ => Poll { media: None, source: "" },
+        _ => Poll {
+            media: None,
+            source: "",
+        },
     };
 
     let state = app.state::<AppState>();
@@ -29,13 +36,19 @@ pub async fn get_media_info(app: AppHandle) -> MediaInfo {
         state.wallpaper.update(cover);
     }
     let settings = app.state::<crate::ui_settings::Store>();
-    let lookup_allowed = settings.get("liquid_online_covers").as_deref() != Some("false") && !crate::platform::http::is_offline();
+    let lookup_allowed = settings.get("liquid_online_covers").as_deref() != Some("false")
+        && !crate::platform::http::is_offline();
     if let Some((title, artist, key)) = outcome.cover_lookup.filter(|_| lookup_allowed) {
         let handle = app.clone();
         tauri::async_runtime::spawn(async move {
             let found = blocking(move || cover_lookup::fetch(&title, &artist), String::new()).await;
             let state = handle.state::<AppState>();
-            let allowed = handle.state::<crate::ui_settings::Store>().get("liquid_online_covers").as_deref() != Some("false") && !crate::platform::http::is_offline();
+            let allowed = handle
+                .state::<crate::ui_settings::Store>()
+                .get("liquid_online_covers")
+                .as_deref()
+                != Some("false")
+                && !crate::platform::http::is_offline();
             let applied = allowed && state.media.lock().apply_found_cover(&key, found.clone());
             if applied {
                 state.wallpaper.update(found);
@@ -79,12 +92,18 @@ fn parse_command(action: &str) -> Option<(Command, &'static str)> {
 #[tauri::command]
 pub fn media_control(app: AppHandle, action: String) {
     // Raccourcis clavier pendant la lecture d’un fichier local : c’est l’Island qui joue.
-    if app.state::<crate::library::Store>().player_active.load(std::sync::atomic::Ordering::SeqCst) {
+    if app
+        .state::<crate::library::Store>()
+        .player_active
+        .load(std::sync::atomic::Ordering::SeqCst)
+    {
         use tauri::Emitter;
         let _ = app.emit_to(crate::island::LABEL, crate::library::CONTROL, action);
         return;
     }
-    let Some((command, name)) = parse_command(&action) else { return };
+    let Some((command, name)) = parse_command(&action) else {
+        return;
+    };
     app.state::<AppState>().media.lock().note_command(name);
     tauri::async_runtime::spawn_blocking(move || smtc::send(command));
 }

@@ -2,7 +2,16 @@ import { readRecord } from '../shared/safe-storage.js';
 /** Le son vit dans l’Island, indépendamment du mode affiché. */
 export class LocalMusicPlayer {
     constructor({ invoke, listen, fileSrc, onMedia, onError, audio = new Audio(), storage = localStorage, random = Math.random }) {
-        Object.assign(this, { invoke, listen, fileSrc, onMedia, onError, audio, storage, random });
+        this.invoke = invoke;
+        this.listen = listen;
+        this.fileSrc = fileSrc;
+        this.onMedia = onMedia;
+        this.onError = onError;
+        this.audio = audio;
+        this.storage = storage;
+        this.random = random;
+        this.lastPublish = 0;
+        this.currentSource = '';
         this.library = { tracks: [], playlists: [] };
         this.queue = [];
         this.active = false;

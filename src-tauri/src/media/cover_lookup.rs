@@ -15,7 +15,11 @@ struct Cache {
 }
 
 static CACHE: std::sync::LazyLock<Mutex<Cache>> = std::sync::LazyLock::new(|| {
-    Mutex::new(Cache { entries: HashMap::new(), order: VecDeque::new(), last_searched: String::new() })
+    Mutex::new(Cache {
+        entries: HashMap::new(),
+        order: VecDeque::new(),
+        last_searched: String::new(),
+    })
 });
 
 pub fn cache_key(title: &str, artist: &str) -> String {
@@ -44,9 +48,18 @@ fn encode_query(text: &str) -> String {
     let mut out = String::new();
     for byte in text.bytes() {
         match byte {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'!' | b'~' | b'*' | b'\'' | b'(' | b')' => {
-                out.push(byte as char)
-            }
+            b'A'..=b'Z'
+            | b'a'..=b'z'
+            | b'0'..=b'9'
+            | b'-'
+            | b'_'
+            | b'.'
+            | b'!'
+            | b'~'
+            | b'*'
+            | b'\''
+            | b'('
+            | b')' => out.push(byte as char),
             _ => out.push_str(&format!("%{byte:02X}")),
         }
     }
@@ -69,19 +82,31 @@ pub fn fetch(title: &str, artist: &str) -> String {
 
     let query = encode_query(&format!("{artist} {title}"));
 
-    if let Some(json) = http::get_json(&format!("https://api.deezer.com/search?q={query}&limit=1")) {
+    if let Some(json) = http::get_json(&format!("https://api.deezer.com/search?q={query}&limit=1"))
+    {
         let album = &json["data"][0]["album"];
-        if let Some(url) = album["cover_xl"].as_str().or_else(|| album["cover_big"].as_str()).filter(|u| !u.is_empty()) {
+        if let Some(url) = album["cover_xl"]
+            .as_str()
+            .or_else(|| album["cover_big"].as_str())
+            .filter(|u| !u.is_empty())
+        {
             remember(&key, url);
             crate::logger::log("[Cover Fallback] Found cover on Deezer");
             return url.into();
         }
     }
 
-    if let Some(json) = http::get_json(&format!("https://itunes.apple.com/search?term={query}&limit=1&media=music")) {
+    if let Some(json) = http::get_json(&format!(
+        "https://itunes.apple.com/search?term={query}&limit=1&media=music"
+    )) {
         let result = &json["results"][0];
-        if let Some(url) = result["artworkUrl100"].as_str().or_else(|| result["artworkUrl60"].as_str()) {
-            let high_res = url.replace("100x100bb", "3000x3000bb").replace("60x60bb", "3000x3000bb");
+        if let Some(url) = result["artworkUrl100"]
+            .as_str()
+            .or_else(|| result["artworkUrl60"].as_str())
+        {
+            let high_res = url
+                .replace("100x100bb", "3000x3000bb")
+                .replace("60x60bb", "3000x3000bb");
             remember(&key, &high_res);
             crate::logger::log("[Cover Fallback] Found cover on iTunes");
             return high_res;

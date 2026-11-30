@@ -31,7 +31,9 @@ fn encode(value: &str) -> String {
     value
         .bytes()
         .map(|b| match b {
-            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => {
+                (b as char).to_string()
+            }
             _ => format!("%{b:02X}"),
         })
         .collect()
@@ -43,7 +45,10 @@ fn fetch(city: &str) -> Option<Weather> {
         encode(city)
     ))?;
     let place = geo.get("results")?.get(0)?;
-    let (lat, lon) = (place.get("latitude")?.as_f64()?, place.get("longitude")?.as_f64()?);
+    let (lat, lon) = (
+        place.get("latitude")?.as_f64()?,
+        place.get("longitude")?.as_f64()?,
+    );
     let name = place.get("name")?.as_str().unwrap_or(city).to_string();
 
     let forecast = http::get_json(&format!(

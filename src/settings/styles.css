@@ -1,4 +1,5 @@
 @import '../shared/module-art.css';
+@import '../shared/glass-tokens.css';
 
 /* Réglages dans l'Island (shadow DOM, voir mount.jsx) — Liquid Glass, thème sombre.
  * La vue a la taille de la capsule (680 × 524 au plus) : barre latérale et pages côte à côte. */
@@ -279,12 +280,12 @@ button {
     bottom: 0;
     left: 0;
     right: 0;
-    height: 32px;
+    height: 22px;
     z-index: 1;
     overflow: hidden;
     pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 16px);
-    mask-image: linear-gradient(to bottom, transparent, #000 16px);
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px);
+    mask-image: linear-gradient(to bottom, transparent, #000 12px);
 }
 
 .footer-backdrop-inner {
@@ -359,8 +360,8 @@ button {
     padding: 8px 8px 22px 18px;
     overscroll-behavior: contain;
     animation: page-in var(--motion-page) var(--glass-ease);
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent);
 }
 
 /* Barre de défilement discrète : fine, sans rail, visible seulement au survol de la page. */
@@ -389,8 +390,8 @@ button {
 /* Le contenu s'efface en douceur sous l'en-tête, seulement une fois défilé : au repos, le
  * haut de la première carte restait à moitié effacé. */
 .content.is-scrolled .page {
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent);
-    mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 18px), transparent);
+    mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 18px), transparent);
 }
 
 @keyframes page-in {
@@ -528,6 +529,10 @@ button {
 }
 
 .button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
     min-height: 28px;
     padding: 0 12px;
     font-size: 12.5px;
@@ -798,6 +803,12 @@ button {
 
 .menu-editor-icons {
     flex-wrap: wrap;
+}
+
+.menu-editor-auto {
+    width: auto;
+    padding: 0 8px;
+    font: inherit;
 }
 
 .menu-editor-icons .module-art {
@@ -1237,14 +1248,13 @@ div.profile {
 }
 
 .island-preview-capsule {
-    --pv-bg: rgba(10, 10, 15, var(--pv-opacity, 0.92));
     position: relative;
     width: 280px;
     height: 70px;
     overflow: hidden;
     border-radius: calc(28px * var(--corner-k, 1));
     corner-shape: squircle;
-    background: var(--pv-bg);
+    background: var(--island-glass-bg);
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.16),
         0 8px 24px rgba(0, 0, 0, 0.42),
@@ -1253,15 +1263,13 @@ div.profile {
         0 0 0 1px rgba(var(--pv-glow-rgb), 0.22);
 }
 
-/* Mêmes fonds que l'Island (styles/base.css) : Métal et Holo ne tiennent pas compte de l'opacité. */
+/* Mêmes matières et opacité que la capsule et le clic droit. */
 .island-preview[data-material='metal'] .island-preview-capsule {
-    background:
-        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0px, rgba(255, 255, 255, 0.012) 1px, transparent 1px, transparent 4px),
-        linear-gradient(135deg, #101012 0%, #1a1a1d 50%, #121214 100%);
+    background: var(--island-metal-bg);
 }
 
 .island-preview[data-material='holo'] .island-preview-capsule {
-    background: linear-gradient(135deg, rgba(12, 10, 24, 0.82) 0%, rgba(18, 12, 36, 0.82) 100%);
+    background: var(--island-holo-bg);
 }
 
 .island-preview[data-material='holo'] .island-preview-capsule::before {

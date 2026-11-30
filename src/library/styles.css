@@ -289,7 +289,7 @@ button:disabled, [aria-disabled="true"] { cursor: default; }
 .cover-state.is-playing i:nth-child(2) { animation-delay: -0.45s; animation-duration: 0.7s; }
 .cover-state.is-playing i:nth-child(3) { animation-delay: -0.2s; animation-duration: 1.05s; }
 
-.row-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.row-text { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .row-text strong, .row-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-text strong { font-size: 12px; font-weight: 700; }
 .row-text small { font-size: 10px; color: var(--muted); }
@@ -303,12 +303,14 @@ button:disabled, [aria-disabled="true"] { cursor: default; }
 .list-title { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; margin: 6px 4px 1px; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
 .list-title:first-child { margin-top: 0; }
 .list-title i { color: var(--accent); font-size: 11px; }
-.row-sub { display: flex; align-items: center; gap: 5px; }
+.row-sub { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.row-sub > span:not(.dot):not(.row-artist) { flex: none; white-space: nowrap; }
+.row-sub > .row-artist { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row-sub i { font-size: 10px; vertical-align: -1px; }
 .row-sub .dot { flex: 0 0 auto; width: 3px; height: 3px; border-radius: 50%; background: rgba(255, 255, 255, 0.28); }
 .row-ago { flex: 0 0 auto; padding: 0 4px; font-size: 10px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .row .fav.star.is-on { color: #ffd60a; }
-.round-btn.is-armed, :host-context(#dynamic-island.glass-controls) .round-btn.is-armed { color: #fff; background: rgba(255, 69, 58, 0.55); border-color: rgba(255, 69, 58, 0.7); }
+.round-btn.is-armed { color: #fff; background: rgba(255, 69, 58, 0.55); border-color: rgba(255, 69, 58, 0.7); }
 
 .check { flex: 0 0 auto; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid rgba(255, 255, 255, 0.3); color: transparent; font-size: 11px; transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease; }
 .row.is-selected .check { background: var(--accent); border-color: var(--accent); color: #101014; }
@@ -474,31 +476,6 @@ button:disabled, [aria-disabled="true"] { cursor: default; }
 .sheet-note { margin: 0 0 4px; font-size: 11px; line-height: 1.6; color: var(--muted); }
 .sheet-error { margin: 6px 0 0; font-size: 11px; color: #ffb3ad; }
 .sheet-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
-
-/* ------------------------------------------------------------------ Verre (Liquid Glass)
- * Actif quand features/glass.js a posé ses surfaces (classe .glass-controls sur l'Island),
- * comme pour le lecteur : le matériau vient du SDK, on retire les fonds qui feraient doublon. */
-
-:host-context(#dynamic-island.glass-controls) .lg-surface {
-    position: relative;
-    background-color: transparent;
-    background-image: radial-gradient(
-        var(--lg-glow-size, 64px) circle at var(--lg-glow-x, 50%) var(--lg-glow-y, 50%),
-        color-mix(in srgb, var(--lg-glow-color, rgb(255 255 255 / 0.16)) calc(var(--lg-glow, 0) * 100%), transparent),
-        transparent
-    );
-    border-color: transparent;
-    box-shadow: none;
-    visibility: visible;
-}
-:host-context(#dynamic-island.glass-controls) .round-btn,
-:host-context(#dynamic-island.glass-controls) .ctl-btn { color: #fff; }
-:host-context(#dynamic-island.glass-controls) .round-btn:hover,
-:host-context(#dynamic-island.glass-controls) .ctl-btn:hover:not(:disabled) { transform: none; }
-:host-context(#dynamic-island.glass-controls) .ctl-btn:not(.is-play) { font-size: 18px; }
-:host-context(#dynamic-island.glass-controls) .ctl-btn i,
-:host-context(#dynamic-island.glass-controls) .round-btn i { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
-:host-context(#dynamic-island.glass-controls) .ctl-btn.is-play { width: 38px; height: 38px; color: #fff; font-size: 16px; }
 
 /* ------------------------------------------------------------------ Mouvement */
 

@@ -21,7 +21,7 @@ const panelSheet = () => {
 export function createPanel(host, markup) {
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     root.adoptedStyleSheets = [panelSheet()];
-    root.innerHTML = `<link rel="stylesheet" href="/assets/icons/phosphor.css">${markup}`;
+    root.innerHTML = `<link rel="stylesheet" href="/assets/icons/lucide.css">${markup}`;
     const $ = selector => root.querySelector(selector);
     const abort = new AbortController();
     const on = (target, name, callback, options = {}) => target.addEventListener(name, callback, { ...options, signal: abort.signal });
@@ -144,7 +144,8 @@ export function warmPanel(mount) {
     // Les lignes sont construites juste après le montage (promesse `ready` déjà tenue) :
     // mise en page, puis tout disparaît dans la même tâche, sans jamais être visible.
     queueMicrotask(() => queueMicrotask(() => {
-        void host.shadowRoot?.querySelector('.lib-list')?.offsetHeight;
+        const listEl = host.shadowRoot?.querySelector('.lib-list');
+        if (listEl instanceof HTMLElement) void listEl.offsetHeight;
         view?.destroy();
         host.remove();
     }));

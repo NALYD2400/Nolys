@@ -17,7 +17,11 @@ const iconButton = (action, label, glyph) => `<button type="button" class="mini-
 const labels = { idle: 'Prêt à capturer', starting: 'Préparation de la capture…', buffering: 'Replay actif', stopping: 'Finalisation en cours…', error: 'Capture interrompue' };
 const qualityPreset = config => Object.entries(presets).find(([, values]) => ['height', 'fps', 'bitrateMbps', 'preset'].every(key => config[key] === values[key]))?.[0];
 
-export function mountReplay(host, { onClose, onBack, ready = Promise.resolve(), onRender = () => {}, onPlaybackChange = () => {} }) {
+/**
+ * @param {HTMLElement} host
+ * @param {{ onClose: () => void, onBack: () => void, ready?: Promise<any>, onRender?: () => void, onPlaybackChange?: (expanded: boolean) => void }} options
+ */
+export function mountReplay(host, { onClose, onBack, ready = Promise.resolve(), onRender = () => {}, onPlaybackChange = (_expanded = false) => {} }) {
     const panel = createPanel(host, `<div class="lib replay-panel" tabindex="-1" aria-label="Replay et enregistrement Nolys"><header class="lib-header"><button type="button" class="round-btn" data-action="back" title="Menu" aria-label="Revenir au menu">${icon('caret-left')}</button><div class="lib-heading"><span>Replay & REC</span></div><button type="button" class="round-btn" data-action="folder" title="Dossier des vidéos" aria-label="Ouvrir le dossier des vidéos">${icon('folder-open')}</button><button type="button" class="round-btn" data-action="close" title="Fermer" aria-label="Fermer Replay">${icon('x')}</button></header><nav class="lib-chips replay-tabs" role="tablist" aria-label="Replay et enregistrement">${[['capture', 'Capture'], ['settings', 'Réglages'], ['clips', 'Clips']].map(([id, label]) => `<button type="button" class="chip" id="replay-tab-${id}" role="tab" data-tab="${id}" aria-controls="replay-content">${label}</button>`).join('')}</nav><div id="replay-feedback" role="status" aria-live="polite"></div><div class="lib-list replay-body" id="list"><section id="replay-content" role="tabpanel"></section></div><div class="lib-toast" id="toast" role="status" hidden></div><div class="lib-menu" id="menu" role="menu" hidden></div></div>`);
     if (!sheet) { sheet = new CSSStyleSheet(); sheet.replaceSync(styles); }
     panel.root.adoptedStyleSheets = [...panel.root.adoptedStyleSheets, sheet];
@@ -108,7 +112,9 @@ export function mountReplay(host, { onClose, onBack, ready = Promise.resolve(), 
     }
     function syncSourceOptions() {
         if (!replay.state.draft || destroyed) return;
-        for (const [key, items] of [['sourceId', sourceOptions()], ['outputDevice', devices(replay.state.outputs)], ['inputDevice', devices(replay.state.inputs)]]) {
+        /** @type {Array<[string, any]>} */
+        const fields = [['sourceId', sourceOptions()], ['outputDevice', devices(replay.state.outputs)], ['inputDevice', devices(replay.state.inputs)]];
+        for (const [key, items] of fields) {
             const select = $(`#replay-${key}`);
             if (select) { select.innerHTML = optionTags(key, items); select.value = String(replay.state.draft[key]); }
         }

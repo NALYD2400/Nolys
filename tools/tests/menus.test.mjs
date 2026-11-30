@@ -9,9 +9,9 @@ const custom = { id: 'custom-test', enabled: true, name: 'Dossier', cmd: 'C:\\Do
 const quoted = { id: 'custom-helium', enabled: true, name: 'Helium', cmd: '"C:\\Users\\dylan\\Desktop\\Helium (Antigravity).lnk"', icon: 'ph-app-window' };
 
 test('defaults keep existing modules, and corrupt data falls back without losing settings access', () => {
-    assert.equal(sanitizeMenus().modules.length, 10);
+    assert.equal(sanitizeMenus().modules.length, 11);
     data.set('liquid_menus', '{invalid');
-    assert.equal(readMenus().context.length, 12);
+    assert.equal(readMenus().context.length, 13);
     assert.deepEqual(sanitizeMenus({ modules: [], context: [{ id: 'settings', enabled: false }] }).modules, [{ id: 'settings', enabled: true }]);
     assert.equal(sanitizeMenus({ context: [{ id: 'settings', enabled: false }] }).context[0].enabled, true);
     data.clear();
@@ -40,6 +40,16 @@ test('Replay joins saved menus once without re-enabling a hidden module', () => 
     assert.deepEqual(sanitizeMenus(next), next);
 });
 
+test('Pulse Réseau joins saved menus once without re-enabling when hidden', () => {
+    const old = { contextVersion: 1, replayVersion: 1, modules: [{ id: 'timer' }, { id: 'mic', enabled: false }, { id: 'settings' }], context: [{ id: 'timer' }, { id: 'settings' }] };
+    const next = sanitizeMenus(old);
+    assert.equal(next.modules.filter(item => item.id === 'network').length, 1);
+    assert.equal(next.context.filter(item => item.id === 'network').length, 1);
+    assert.equal(next.modules.find(item => item.id === 'mic').enabled, false);
+    next.modules.find(item => item.id === 'network').enabled = false;
+    assert.deepEqual(sanitizeMenus(next), next);
+});
+
 test('a copied Windows path loses its surrounding quotes and keeps its spaces', () => {
     const value = sanitizeMenus({ modules: [quoted] });
     const helium = value.modules.find(entry => entry.id === 'custom-helium');
@@ -57,8 +67,8 @@ test('sanitizing rejects duplicate actions, unknown actions and injected icons; 
 test('menus honor disabled modules without deleting their configured position', () => {
     const value = sanitizeMenus();
     const disabled = { getItem: key => key === 'liquid_music_enabled' ? 'false' : null };
-    assert.equal(visibleMenuEntries('modules', value, disabled).length, 8);
-    assert.equal(value.modules.length, 10);
+    assert.equal(visibleMenuEntries('modules', value, disabled).length, 9);
+    assert.equal(value.modules.length, 11);
 });
 
 test('adding a ninth module grows the capsule; many items and narrow windows remain bounded', () => {

@@ -1,7 +1,7 @@
 //! Bibliothèque personnelle : références aux originaux, tags, playlists et sauvegarde atomique.
+mod cache;
 pub mod commands;
 pub mod repair;
-mod cache;
 mod scan;
 pub use cache::CacheInfo;
 
@@ -121,12 +121,18 @@ impl Store {
         self.root.join("music-covers")
     }
 
-    pub fn history_path(&self) -> PathBuf { self.root.join("music-library.json") }
+    pub fn history_path(&self) -> PathBuf {
+        self.root.join("music-library.json")
+    }
     pub fn repair_library(&self) -> Result<Library, String> {
         let importing = self.importing.lock();
-        if *importing { return Err("Attendez la fin de l’import.".into()); }
+        if *importing {
+            return Err("Attendez la fin de l’import.".into());
+        }
         let mut stored = self.data.lock();
-        if stored.is_ok() { return Err("Cette bibliothèque ne nécessite pas de reconstruction.".into()); }
+        if stored.is_ok() {
+            return Err("Cette bibliothèque ne nécessite pas de reconstruction.".into());
+        }
         crate::files::preserve_original(&self.history_path())?;
         let library = Library::default();
         self.write(&library)?;
@@ -134,8 +140,12 @@ impl Store {
         Ok(library)
     }
 
-    pub fn cache_info(&self) -> Result<CacheInfo, String> { cache::inspect(self, false) }
-    pub fn clean_cache(&self) -> Result<CacheInfo, String> { cache::inspect(self, true) }
+    pub fn cache_info(&self) -> Result<CacheInfo, String> {
+        cache::inspect(self, false)
+    }
+    pub fn clean_cache(&self) -> Result<CacheInfo, String> {
+        cache::inspect(self, true)
+    }
 }
 
 pub fn new_id() -> String {
@@ -143,7 +153,9 @@ pub fn new_id() -> String {
 }
 
 pub fn path_key(path: &str) -> String {
-    path.trim_start_matches(r"\\?\").replace('/', "\\").to_lowercase()
+    path.trim_start_matches(r"\\?\")
+        .replace('/', "\\")
+        .to_lowercase()
 }
 
 pub fn supported(path: &Path) -> bool {
@@ -170,6 +182,7 @@ pub fn authorize(app: &AppHandle, mut library: Library) -> Result<Library, Strin
 }
 
 /// Les liens symboliques ne sont pas suivis : pas de boucle, ni de parcours hors du dossier choisi.
+#[cfg(test)]
 pub fn collect(paths: Vec<PathBuf>) -> (Vec<PathBuf>, usize) {
     scan::collect(paths, &AtomicBool::new(false))
 }
@@ -432,13 +445,19 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let journal = dir.path().join("music-library.json");
         let song = dir.path().join("personal.mp3");
-        fs::write(&journal, b"invalid library").unwrap(); fs::write(&song, b"original music").unwrap();
+        fs::write(&journal, b"invalid library").unwrap();
+        fs::write(&song, b"original music").unwrap();
         let store = Store::new(dir.path().into());
         assert!(store.read().is_err());
         store.repair_library().unwrap();
         assert!(store.read().unwrap().tracks.is_empty());
-        let backups: Vec<_> = fs::read_dir(dir.path()).unwrap().filter_map(Result::ok).filter(|entry| entry.file_name().to_string_lossy().contains("preserved-")).collect();
-        assert_eq!(backups.len(), 1); assert_eq!(fs::read(backups[0].path()).unwrap(), b"invalid library");
+        let backups: Vec<_> = fs::read_dir(dir.path())
+            .unwrap()
+            .filter_map(Result::ok)
+            .filter(|entry| entry.file_name().to_string_lossy().contains("preserved-"))
+            .collect();
+        assert_eq!(backups.len(), 1);
+        assert_eq!(fs::read(backups[0].path()).unwrap(), b"invalid library");
         assert_eq!(fs::read(song).unwrap(), b"original music");
         assert!(store.repair_library().is_err());
     }

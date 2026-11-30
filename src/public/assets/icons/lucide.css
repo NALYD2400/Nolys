@@ -1,0 +1,100 @@
+@import "./lucide-shapes.css";
+
+/* Les classes historiques restent les clés des menus et des états enregistrés. */
+:where(.ph, .ph-bold, .ph-fill) {
+    display: inline-block;
+    position: relative;
+    flex-shrink: 0;
+    inline-size: 1em;
+    block-size: 1em;
+    line-height: 1;
+    vertical-align: -.1em;
+}
+
+:where(.ph, .ph-bold, .ph-fill)::before,
+:where(.ph, .ph-bold, .ph-fill)::after {
+    position: absolute;
+    inset: 0;
+    content: "";
+    background-color: currentColor;
+    pointer-events: none;
+    mask-position: center;
+    mask-size: contain;
+    mask-repeat: no-repeat;
+}
+
+:where(.ph, .ph-bold, .ph-fill)::before {
+    display: block;
+    mask-image: var(--icon-mask, var(--icon-fallback-mask, linear-gradient(transparent, transparent)));
+}
+
+:where(.ph, .ph-bold, .ph-fill)::after {
+    display: var(--icon-moving-display, none);
+    mask-image: var(--icon-moving-mask, none);
+    transform-origin: var(--icon-moving-origin, center);
+}
+
+/* Mouvements adaptés des composants Lucide Animated. La forme reste lisible au repos. */
+@media (prefers-reduced-motion: no-preference) {
+    body.motion-sober, body.eco-mode {
+        --icon-motion-override: none;
+    }
+
+    :where(button, summary, [role="option"], [role="menuitem"], [role="menuitemradio"]):not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible)
+        :where(.ph, .ph-bold, .ph-fill)::before {
+        animation: var(--icon-motion-override, var(--icon-motion, nolys-icon-pulse))
+            var(--icon-duration, 240ms) cubic-bezier(.2, .75, .3, 1);
+    }
+
+    :where(button, summary, [role="option"], [role="menuitem"], [role="menuitemradio"]):not(:disabled, [aria-disabled="true"]):is(:hover, :focus-visible)
+        :where(.ph, .ph-bold, .ph-fill)::after {
+        animation: var(--icon-motion-override, var(--icon-moving-motion, none))
+            var(--icon-duration, 240ms) ease-in-out;
+    }
+
+    .ph-tray-arrow-down, .ph-microphone, .ph-timer, .ph-clock-counter-clockwise, .ph-arrow-square-out {
+        --icon-motion: none;
+        --icon-duration: 500ms;
+    }
+
+    .ph-tray-arrow-down { --icon-moving-motion: nolys-icon-down; }
+    .ph-microphone { --icon-moving-motion: nolys-icon-up; }
+    .ph-arrow-square-out { --icon-moving-motion: nolys-icon-out; }
+    .ph-clock-counter-clockwise { --icon-moving-motion: nolys-icon-rewind; }
+    .ph-timer { --icon-moving-motion: nolys-icon-timer; --icon-moving-origin: 50% 58.333%; }
+
+    .ph-gear-six, .ph-plus { --icon-motion: nolys-icon-half-turn; --icon-duration: 420ms; }
+    .ph-bell, .ph-folder-open { --icon-motion: nolys-icon-ring; --icon-duration: 500ms; }
+    .ph-chart-bar, .ph-chart-line { --icon-motion: nolys-icon-chart; --icon-duration: 450ms; }
+    .ph-heart, .ph-star { --icon-duration: 400ms; }
+    .ph-play { --icon-motion: nolys-icon-play; --icon-duration: 500ms; }
+    .ph-globe-stand, .ph-faders, .ph-sliders-horizontal { --icon-motion: nolys-icon-tilt; --icon-duration: 440ms; }
+    .ph-arrow-clockwise, .ph-arrows-clockwise { --icon-motion: nolys-icon-rotate; --icon-duration: 380ms; }
+    .ph-arrow-counter-clockwise { --icon-motion: nolys-icon-rotate-back; --icon-duration: 380ms; }
+    .ph-download-simple, .ph-arrow-down, .ph-caret-down { --icon-motion: nolys-icon-down; }
+    .ph-upload-simple, .ph-arrow-up { --icon-motion: nolys-icon-up; }
+    .ph-arrow-up-right, .ph-magnifying-glass { --icon-motion: nolys-icon-out; --icon-duration: 350ms; }
+    .ph-check, .ph-checks { --icon-motion: nolys-icon-confirm; --icon-duration: 350ms; }
+}
+
+@keyframes nolys-icon-pulse { 50% { transform: scale(1.09); } }
+@keyframes nolys-icon-down { 40% { transform: translateY(8%); } }
+@keyframes nolys-icon-up { 40% { transform: translateY(-8%); } }
+@keyframes nolys-icon-out { 45% { transform: translate(7%, -7%); } }
+@keyframes nolys-icon-half-turn { to { transform: rotate(180deg); } }
+@keyframes nolys-icon-rewind { to { transform: rotate(-360deg); } }
+@keyframes nolys-icon-timer { 75% { transform: rotate(300deg); } to { transform: rotate(360deg); } }
+@keyframes nolys-icon-ring {
+    25% { transform: rotate(-10deg); }
+    50% { transform: rotate(10deg); }
+    75% { transform: rotate(-7deg); }
+}
+@keyframes nolys-icon-chart {
+    from { clip-path: inset(79% 0 0); opacity: .7; }
+    to { clip-path: inset(0); }
+}
+@keyframes nolys-icon-play { 20% { transform: rotate(-10deg); } 50% { transform: rotate(0); } }
+@keyframes nolys-icon-tilt { 45% { transform: rotate(-9deg) scale(1.05); } }
+@keyframes nolys-icon-rotate { 55% { transform: rotate(45deg); } }
+@keyframes nolys-icon-rotate-back { 55% { transform: rotate(-45deg); } }
+@keyframes nolys-icon-confirm { from { opacity: .55; transform: scale(.85); } }

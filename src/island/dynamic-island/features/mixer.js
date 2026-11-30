@@ -471,6 +471,7 @@ export const mixerMethods = {
         const activeOutBtnClass = this.isAudioDeviceDropdownOpen ? 'active' : '';
         const activeMicBtnClass = this.isMicDeviceDropdownOpen ? 'active' : '';
 
+        const sessionsIdentity = grouped.map(s => s.pid).join(',');
         this.content.innerHTML = `
             <div class="mixer-container">
                 <div class="mixer-header">
@@ -482,15 +483,15 @@ export const mixerMethods = {
                     </div>
                     <div class="music-action-cluster">
                         <button class="island-action-btn mic-select-btn ${activeMicBtnClass}" data-island-action="toggleMicDeviceDropdown" title="Changer de micro">
-                            <i class="ph ph-microphone"></i>
+                            ${renderModuleArtwork('mic')}
                         </button>
                         <button class="island-action-btn menu-btn" data-island-action="setMode" data-arg="menu" title="Menu des modules">
-                            <i class="ph ph-squares-four"></i>
+                            ${renderModuleArtwork('menu')}
                         </button>
                     </div>
                 </div>
                 <div class="mixer-body-wrapper" style="position: relative; flex: 1; display: flex; flex-direction: column; overflow: hidden;">
-                    <div class="mixer-sessions-list">
+                    <div class="mixer-sessions-list" data-sessions="${sessionsIdentity}">
                         ${listHtml}
                     </div>
                     
@@ -544,7 +545,8 @@ export const mixerMethods = {
         if (!listContainer) return;
         
         const existingRows = listContainer.querySelectorAll('.mixer-session-row');
-        if (existingRows.length !== sessions.length) {
+        const identity = sessions.map(s => s.pid).join(',');
+        if (existingRows.length !== sessions.length || listContainer.dataset.sessions !== identity) {
             this.renderMixer();
             return;
         }
@@ -578,7 +580,11 @@ export const mixerMethods = {
             
             if (muteBtn) {
                 const muteIcon = getMuteIcon(isMuted, activeVol);
+                const action = isMuted ? 'Réactiver le son' : 'Couper le son';
                 muteBtn.className = `mixer-mute-btn ${isMuted ? 'muted' : ''}`;
+                muteBtn.setAttribute('aria-pressed', String(isMuted));
+                muteBtn.setAttribute('aria-label', action);
+                muteBtn.title = action;
                 muteBtn.innerHTML = `<i class="ph ${muteIcon}"></i>`;
             }
             
@@ -619,12 +625,13 @@ export const mixerMethods = {
             
             const isMuted = s.volume === 0 || s.muted;
             const activeVol = isMuted ? 0 : Math.round(s.volume);
-            
+
+            row.classList.toggle('muted', isMuted);
             if (slider && !this.isScrubbingMixer) {
                 slider.value = Math.round(s.volume);
             }
             if (volText) {
-                volText.innerText = `${activeVol}%`;
+                volText.innerText = isMuted ? 'Muet' : `${activeVol}%`;
             }
             if (muteIcon) {
                 muteIcon.classList.toggle('muted',isMuted);

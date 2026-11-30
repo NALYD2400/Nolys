@@ -32,6 +32,16 @@ pub struct HitRegion {
 
 const POLL_INTERVAL: Duration = Duration::from_millis(30);
 const IDLE_INTERVAL: Duration = Duration::from_millis(80);
+const NEAR_MARGIN_CSS: f64 = 64.0;
+
+fn cursor_in_rects(rects: &[CssRect], px: f64, py: f64, margin: f64) -> bool {
+    rects.iter().any(|r| {
+        px >= r.x - margin
+            && px < r.x + r.width + margin
+            && py >= r.y - margin
+            && py < r.y + r.height + margin
+    })
+}
 
 pub fn start(app: AppHandle) {
     std::thread::Builder::new()
@@ -50,8 +60,12 @@ pub fn start(app: AppHandle) {
 /// Sinon la fenêtre, plus grande que la pilule, avalait les clics autour d'elle.
 fn tick(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
-    let Some(window) = app.get_webview_window(super::LABEL) else { return false };
-    let Ok(hwnd) = window.hwnd() else { return false };
+    let Some(window) = app.get_webview_window(super::LABEL) else {
+        return false;
+    };
+    let Ok(hwnd) = window.hwnd() else {
+        return false;
+    };
     let click_through = state.click_through.load(Ordering::Relaxed);
     // tao réécrit parfois les styles de la fenêtre : on réaffirme l'état voulu (sans effet s'il est déjà bon).
     win::set_click_through(hwnd, click_through);
@@ -60,23 +74,66 @@ fn tick(app: &AppHandle) -> bool {
     if !win::is_visible(hwnd) {
         return false;
     }
-    let (Some((cx, cy)), Some(bounds)) = (win::cursor_position(), win::window_rect(hwnd)) else { return true };
-    let inside_window = cx >= bounds.left && cx < bounds.right && cy >= bounds.top && cy < bounds.bottom;
+    let (Some((cx, cy)), Some(bounds)) = (win::cursor_position(), win::window_rect(hwnd)) else {
+        return true;
+    };
+    let inside_window =
+        cx >= bounds.left && cx < bounds.right && cy >= bounds.top && cy < bounds.bottom;
 
-    let hovered = inside_window && {
+    let (hovered, near_region) = if inside_window {
         let region = state.hit_region.lock();
-        let ratio = if region.pixel_ratio > 0.0 { region.pixel_ratio } else { 1.0 };
-        let (px, py) = ((cx - bounds.left) as f64 / ratio, (cy - bounds.top) as f64 / ratio);
-        region.rects.iter().any(|r| px >= r.x && px < r.x + r.width && py >= r.y && py < r.y + r.height)
+        let ratio = if region.pixel_ratio > 0.0 {
+            region.pixel_ratio
+        } else {
+            1.0
+        };
+        let (px, py) = (
+            (cx - bounds.left) as f64 / ratio,
+            (cy - bounds.top) as f64 / ratio,
+        );
+        (
+            cursor_in_rects(&region.rects, px, py, 0.0),
+            cursor_in_rects(&region.rects, px, py, NEAR_MARGIN_CSS),
+        )
+    } else {
+        (false, false)
     };
 
     if hovered && click_through {
         super::set_click_through(app, false);
-    } else if !hovered && !click_through && (!win::mouse_button_down()
-        || app.state::<crate::files::Store>().dragging.load(Ordering::Acquire)
-        || app.state::<crate::files::Store>().outgoing.load(Ordering::Acquire)) {
+    } else if !hovered
+        && !click_through
+        && (!win::mouse_button_down()
+            || app
+                .state::<crate::files::Store>()
+                .dragging
+                .load(Ordering::Acquire)
+            || app
+                .state::<crate::files::Store>()
+                .outgoing
+                .load(Ordering::Acquire))
+    {
         // Bouton enfoncé : on attend la fin du glisser (barre de progression, curseurs) avant de relâcher.
         super::set_click_through(app, true);
     }
-    inside_window
+    inside_window && (!click_through || near_region)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn proximity_band_detects_near_cursor_without_waking_far_away() {
+        let rects = [CssRect {
+            x: 400.0,
+            y: 192.0,
+            width: 120.0,
+            height: 35.0,
+        }];
+        assert!(cursor_in_rects(&rects, 450.0, 200.0, 0.0));
+        assert!(!cursor_in_rects(&rects, 370.0, 200.0, 0.0));
+        assert!(cursor_in_rects(&rects, 370.0, 200.0, NEAR_MARGIN_CSS));
+        assert!(!cursor_in_rects(&rects, 100.0, 600.0, NEAR_MARGIN_CSS));
+    }
 }

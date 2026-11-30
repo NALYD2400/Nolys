@@ -3,12 +3,12 @@ import { APP_ICONS } from './media-art.js';
 
 export const MIXER_ICONS = {
     spotify: APP_ICONS.spotify,
-    discord: 'https://api.iconify.design/logos:discord-icon.svg',
+    discord: APP_ICONS.discord,
     chrome: APP_ICONS.chrome,
     edge: APP_ICONS.edge,
     firefox: APP_ICONS.firefox,
     vlc: APP_ICONS.vlc,
-    steam: 'https://api.iconify.design/logos:steam-icon.svg',
+    steam: APP_ICONS.steam,
     youtube: APP_ICONS.youtube,
     netflix: APP_ICONS.netflix,
     deezer: APP_ICONS.deezer,

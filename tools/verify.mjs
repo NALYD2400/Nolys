@@ -8,8 +8,8 @@ import { pathToFileURL } from 'node:url';
 
 const root = path.resolve(import.meta.dirname, '..');
 const requested = new Set(process.argv.slice(2));
-for (const flag of requested) if (!['--unit', '--ui', '--rust', '--browser', '--audit'].includes(flag)) throw new Error(`Option inconnue : ${flag}`);
-const selected = requested.size ? requested : new Set(['--unit', '--ui', '--rust']);
+for (const flag of requested) if (!['--unit', '--typecheck', '--ui', '--rust', '--browser', '--audit'].includes(flag)) throw new Error(`Option inconnue : ${flag}`);
+const selected = requested.size ? requested : new Set(['--unit', '--typecheck', '--ui', '--rust']);
 const testDir = path.join(root, 'tools/tests');
 
 async function run(label, command, args, env = process.env) {
@@ -51,6 +51,7 @@ async function browserChecks() {
 
 try {
     if (selected.has('--unit')) await run('Tests JavaScript', process.execPath, ['--test', ...readdirSync(testDir).filter(f => f.endsWith('.test.mjs')).sort().map(f => path.join(testDir, f))]);
+    if (selected.has('--typecheck')) await run('Vérification TypeScript', process.execPath, [path.join(root, 'node_modules/typescript/bin/tsc'), '--noEmit']);
     if (selected.has('--ui')) await run('Compilation interface', process.execPath, [path.join(root, 'node_modules/vite/bin/vite.js'), 'build']);
     if (selected.has('--rust')) {
         if (process.platform !== 'win32') throw new Error('Les tests natifs Nolys doivent être exécutés sur Windows.');

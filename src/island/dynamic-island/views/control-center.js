@@ -178,9 +178,9 @@ export const controlCenterView = {
                         <span class="ic-time"><i class="ph ph-clock"></i>${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}</span>
                     </div>
                     <div class="ic-header-actions">
-                        <button type="button" class="ic-action-btn" data-island-action="openSettings" data-arg="control" title="Configurer le centre de contrôle" aria-label="Configurer le centre de contrôle"><i class="ph ph-gear" aria-hidden="true"></i></button>
-                        <button type="button" class="ic-action-btn power" id="ic-shutdown" title="Quitter Nolys" aria-label="Quitter Nolys"><i class="ph ph-power" aria-hidden="true"></i></button>
-                        <button type="button" class="ic-close" data-island-action="setMode" data-arg="menu" title="Menu des modules" aria-label="Menu des modules"><i class="ph ph-squares-four" aria-hidden="true"></i></button>
+                        <button type="button" class="ic-action-btn" data-island-action="openSettings" data-arg="control" title="Configurer le centre de contrôle" aria-label="Configurer le centre de contrôle">${renderModuleArtwork('settings')}</button>
+                        <button type="button" class="ic-action-btn power" id="ic-shutdown" title="Quitter Nolys" aria-label="Quitter Nolys">${renderModuleArtwork('exit')}</button>
+                        <button type="button" class="ic-close" data-island-action="setMode" data-arg="menu" title="Menu des modules" aria-label="Menu des modules">${renderModuleArtwork('menu')}</button>
                     </div>
                 </div>
                 
@@ -255,7 +255,7 @@ export const controlCenterView = {
                                 <div class="ic-widget-actions">
                                     ${widgetType === 'mixer' ? '<button type="button" class="ic-mixer-open" data-island-action="setMode" data-arg="mixer"><span>Tous les flux</span><i class="ph ph-arrow-up-right" aria-hidden="true"></i></button>' : ''}
                                     ${widgetType === 'weather' ? '<button type="button" class="ic-weather-retry" aria-label="Réessayer la météo" title="Réessayer la météo"><i class="ph ph-arrows-clockwise" aria-hidden="true"></i></button>' : ''}
-                                    <button type="button" class="ic-widget-config" data-island-action="openSettings" data-arg="control" aria-label="${widgetType === 'weather' ? (localStorage.getItem('liquid_weather_city')?.trim() ? 'Modifier la ville' : 'Choisir une ville') : 'Configurer le widget'}" title="${widgetType === 'weather' ? 'Ville et widget météo' : 'Configurer le widget'}"><i class="ph ph-sliders-horizontal" aria-hidden="true"></i></button>
+                                    <button type="button" class="ic-widget-config" data-island-action="openSettings" data-arg="control" aria-label="${widgetType === 'weather' ? (localStorage.getItem('liquid_weather_city')?.trim() ? 'Modifier la ville' : 'Choisir une ville') : 'Configurer le widget'}" title="${widgetType === 'weather' ? 'Ville et widget météo' : 'Configurer le widget'}">${renderModuleArtwork('control')}</button>
                                 </div>
                             </div>
                             ${thirdCardHtml}
@@ -416,12 +416,14 @@ export const controlCenterView = {
             this.syncGlassControls();
         };
 
-        const systemTiles = [
+        /** @type {Array<[string, string, string, { on?: string, off?: string }?]>} */
+        const tileSpecs = [
             ['#ic-wifi', 'liquid_wifi_enabled', 'wifi-control'],
             ['#ic-bluetooth', 'liquid_bluetooth_enabled', 'bluetooth-control'],
             ['#ic-dnd', 'liquid_dnd_enabled', 'dnd-control', {on: 'Coupées', off: 'Autorisées'}],
-        ].map(([selector, key, channel, labels]) => bindSystemTile({
-            element: container.querySelector(selector), key, channel, labels,
+        ];
+        const systemTiles = tileSpecs.map(([selector, key, channel, labels]) => bindSystemTile({
+            element: /** @type {HTMLButtonElement} */ (container.querySelector(selector)), key, channel, labels,
             invoke: (channel, action) => ipcRenderer.invoke(channel, action),
             onError: message => { if (container.isConnected) this.showIslandFeedback(message, 'ph-warning'); },
         }));
@@ -432,6 +434,7 @@ export const controlCenterView = {
         };
         refreshSystemTiles();
 
+        /** @type {Array<{ id: string, key: string, isDefaultTrue: boolean, onToggle: (state: boolean) => boolean | void | Promise<boolean | void> }>} */
         const tiles = [
             { 
                 id: '#ic-focus', 
@@ -545,31 +548,32 @@ export const controlCenterView = {
                 `;
 
                 container.appendChild(overlay);
-                const cancel = overlay.querySelector('#confirm-cancel');
-                const confirm = overlay.querySelector('#confirm-ok');
+                const cancel = /** @type {HTMLButtonElement | null} */ (overlay.querySelector('#confirm-cancel'));
+                const confirm = /** @type {HTMLButtonElement | null} */ (overlay.querySelector('#confirm-ok'));
                 const background = [...container.children].filter(child => child !== overlay);
                 background.forEach(child => { child.inert = true; });
                 const close = () => {
                     background.forEach(child => { child.inert = false; });
-                    overlay.remove(); shutdownBtn.focus({preventScroll:true});
+                    overlay.remove();
+                    if (shutdownBtn instanceof HTMLElement) shutdownBtn.focus({preventScroll:true});
                 };
                 overlay.addEventListener('keydown', event => {
                     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); }
                     else if (event.key === 'Tab') {
                         event.preventDefault(); event.stopPropagation();
-                        (document.activeElement === cancel ? confirm : cancel).focus();
+                        (document.activeElement === cancel ? confirm : cancel)?.focus();
                     }
                 });
-                cancel.focus({preventScroll:true});
+                cancel?.focus({preventScroll:true});
 
                 // Bind Cancel button
-                overlay.querySelector('#confirm-cancel').onclick = (e) => {
+                if (cancel) cancel.onclick = (e) => {
                     e.stopPropagation();
                     close();
                 };
 
                 // Bind Confirm button
-                overlay.querySelector('#confirm-ok').onclick = (e) => {
+                if (confirm) confirm.onclick = (e) => {
                     e.stopPropagation();
                     background.forEach(child => { child.inert = false; });
                     this.mode = 'music';

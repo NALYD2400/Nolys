@@ -3,7 +3,10 @@
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager};
 
-use crate::island::{self, hit_test::{CssRect, HitRegion}};
+use crate::island::{
+    self,
+    hit_test::{CssRect, HitRegion},
+};
 use crate::state::AppState;
 use crate::wallpaper::SettingsPatch;
 use crate::{events, shortcut};
@@ -37,7 +40,10 @@ pub fn exit_app(app: AppHandle) {
 
 /// Enregistre les raccourcis globaux (action -> combinaison) et renvoie ceux que Windows refuse.
 #[tauri::command]
-pub fn register_shortcuts(app: AppHandle, bindings: Vec<shortcut::Binding>) -> Vec<shortcut::Conflict> {
+pub fn register_shortcuts(
+    app: AppHandle,
+    bindings: Vec<shortcut::Binding>,
+) -> Vec<shortcut::Conflict> {
     // Borne large : une liste normale compte moins de dix actions.
     let bindings: Vec<shortcut::Binding> = bindings.into_iter().take(32).collect();
     shortcut::register_all(&app, &bindings)
@@ -55,8 +61,14 @@ fn truthy(value: &Value) -> bool {
 fn patch_from_config(config: &Value) -> SettingsPatch {
     SettingsPatch {
         enabled: config.get("isWallpaperSync").map(truthy),
-        style: config.get("wallpaperSyncStyle").and_then(Value::as_str).map(str::to_string),
-        intensity: config.get("wallpaperBlurIntensity").and_then(Value::as_str).map(str::to_string),
+        style: config
+            .get("wallpaperSyncStyle")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        intensity: config
+            .get("wallpaperBlurIntensity")
+            .and_then(Value::as_str)
+            .map(str::to_string),
         darken: config.get("wallpaperDarken").cloned(),
         delay: config.get("wallpaperDelay").cloned(),
     }
@@ -65,7 +77,9 @@ fn patch_from_config(config: &Value) -> SettingsPatch {
 /// Réglages modifiés : met à jour la synchro du fond d'écran puis relaie à l'Island.
 #[tauri::command]
 pub fn config_changed(app: AppHandle, config: Value) {
-    if let Some(offline) = config.get("offlineMode") { crate::platform::http::set_offline(truthy(offline)); }
+    if let Some(offline) = config.get("offlineMode") {
+        crate::platform::http::set_offline(truthy(offline));
+    }
     if let Some(enabled) = config.pointer("/modules/gameDetection") {
         island::set_fullscreen_autohide(&app, truthy(enabled));
     }
@@ -83,7 +97,9 @@ pub fn config_changed(app: AppHandle, config: Value) {
                 if enabled_changed {
                     // Annulation immédiate : une pochette en attente ne revient pas après la coupure.
                     let generation = wallpaper.cancel_pending();
-                    tauri::async_runtime::spawn_blocking(move || wallpaper.restore_if_current(generation));
+                    tauri::async_runtime::spawn_blocking(move || {
+                        wallpaper.restore_if_current(generation)
+                    });
                 }
             } else if !cover.is_empty() {
                 if enabled_changed {
@@ -105,13 +121,23 @@ pub fn wallpaper_sync_status(app: AppHandle, status: Value, style: Option<String
     let patch = if status.is_object() {
         SettingsPatch {
             enabled: Some(status.get("enabled").map(truthy).unwrap_or(false)),
-            style: status.get("style").and_then(Value::as_str).map(str::to_string),
-            intensity: status.get("intensity").and_then(Value::as_str).map(str::to_string),
+            style: status
+                .get("style")
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            intensity: status
+                .get("intensity")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             darken: status.get("darken").cloned(),
             delay: status.get("delay").cloned(),
         }
     } else {
-        SettingsPatch { enabled: Some(truthy(&status)), style, ..Default::default() }
+        SettingsPatch {
+            enabled: Some(truthy(&status)),
+            style,
+            ..Default::default()
+        }
     };
     let (_, enabled, _) = state.wallpaper.apply_settings(patch);
     let cover = state.media.lock().current().active_cover().to_string();
@@ -133,7 +159,11 @@ pub fn trigger_notification(app: AppHandle, data: Value) {
 /// Renvoie `false` si l'utilisateur annule. Le dialogue tourne sur un thread neuf (COM, voir
 /// `library::commands::pick`) et appartient à l'Island, qui reste ouverte pendant ce temps.
 #[tauri::command]
-pub async fn save_settings_file(app: AppHandle, contents: String, file_name: String) -> Result<bool, String> {
+pub async fn save_settings_file(
+    app: AppHandle,
+    contents: String,
+    file_name: String,
+) -> Result<bool, String> {
     let mut dialog = rfd::FileDialog::new()
         .set_title("Exporter les réglages de Nolys")
         .set_file_name(file_name)
@@ -141,10 +171,12 @@ pub async fn save_settings_file(app: AppHandle, contents: String, file_name: Str
     if let Some(window) = island::window(&app) {
         dialog = dialog.set_parent(&window);
     }
-    let path = tauri::async_runtime::spawn_blocking(move || std::thread::spawn(move || dialog.save_file()).join())
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(|_| "La fenêtre d'enregistrement s'est fermée de façon inattendue.".to_string())?;
+    let path = tauri::async_runtime::spawn_blocking(move || {
+        std::thread::spawn(move || dialog.save_file()).join()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+    .map_err(|_| "La fenêtre d'enregistrement s'est fermée de façon inattendue.".to_string())?;
     let Some(path) = path else { return Ok(false) };
     std::fs::write(&path, contents).map_err(|e| format!("Écriture impossible : {e}"))?;
     Ok(true)

@@ -14,10 +14,14 @@ function glowColor(settings, cover) {
     return settings.glowColor || '#D49460';
 }
 
-const IslandPreview = forwardRef(function IslandPreview({ settings, cover }, ref) {
+/**
+ * @param {{ settings: any, cover: any }} props
+ * @param {import('react').ForwardedRef<HTMLDivElement>} ref
+ */
+function IslandPreview({ settings, cover }, ref) {
     const rgb = hexToRgb(glowColor(settings, cover));
     const style = {
-        '--pv-opacity': settings.opacity / 100,
+        '--island-opacity': settings.opacity / 100,
         '--pv-blur': `${Math.round(settings.blur * 0.8)}px`,
         '--pv-glow-rgb': `${rgb.r}, ${rgb.g}, ${rgb.b}`,
         '--pv-glow-size': `${settings.glowEnabled ? settings.glowDensity : 0}px`,
@@ -48,6 +52,6 @@ const IslandPreview = forwardRef(function IslandPreview({ settings, cover }, ref
             </div>
         </div>
     );
-});
+}
 
-export default IslandPreview;
+export default forwardRef(IslandPreview);

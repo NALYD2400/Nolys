@@ -116,7 +116,9 @@ export const glowHaloMethods = {
     setWindowHidden(hidden) {
         this._windowHidden = hidden;
         document.body.classList.toggle('island-window-hidden', hidden);
+        this.syncFramePacerHidden?.(hidden);
         this.updateGlowBreath();
+        this.syncMicActivity?.();
         this.syncVisualizerActivity();
     },
 

@@ -9,6 +9,16 @@ fn authorize(window: &WebviewWindow) -> Result<(), String> {
     }
 }
 
+/// Ouvre les sélecteurs sur un thread neuf (COM STA), comme dans la bibliothèque et Fichiers,
+/// pour éviter un échec silencieux (`RPC_E_CHANGED_MODE`) sur les threads du pool bloquant.
+fn pick<T: Send + 'static>(
+    job: impl FnOnce() -> Option<T> + Send + 'static,
+) -> Result<Option<T>, String> {
+    std::thread::spawn(job)
+        .join()
+        .map_err(|_| "Le sélecteur de fichiers s’est fermé de façon inattendue.".to_string())
+}
+
 #[tauri::command]
 pub fn replay_snapshot(app: AppHandle, window: WebviewWindow) -> Result<Snapshot, String> {
     authorize(&window)?;
@@ -85,15 +95,20 @@ pub fn perform(app: &AppHandle, action: &str) -> Result<(), String> {
 pub async fn replay_pick(window: WebviewWindow, kind: String) -> Result<Option<String>, String> {
     authorize(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let dialog = rfd::FileDialog::new().set_parent(&window);
         let path = match kind.as_str() {
-            "engine" => dialog
-                .set_title("Choisir le moteur FFmpeg")
-                .add_filter("FFmpeg", &["exe"])
-                .pick_file(),
-            "folder" => dialog
-                .set_title("Dossier des replays et enregistrements")
-                .pick_folder(),
+            "engine" => pick(move || {
+                rfd::FileDialog::new()
+                    .set_parent(&window)
+                    .set_title("Choisir le moteur FFmpeg")
+                    .add_filter("FFmpeg", &["exe"])
+                    .pick_file()
+            })?,
+            "folder" => pick(move || {
+                rfd::FileDialog::new()
+                    .set_parent(&window)
+                    .set_title("Dossier des replays et enregistrements")
+                    .pick_folder()
+            })?,
             _ => return Err("Sélecteur inconnu.".into()),
         };
         Ok(path.map(|p| p.to_string_lossy().into()))
@@ -128,10 +143,17 @@ pub async fn replay_reveal(
         .map_err(|_| "L’Explorateur ne répond pas.".to_string())?
 }
 #[tauri::command]
-pub fn replay_play(app: AppHandle, window: WebviewWindow, id: String) -> Result<(), String> {
+pub async fn replay_play(app: AppHandle, window: WebviewWindow, id: String) -> Result<(), String> {
     authorize(&window)?;
     let path = app.state::<Store>().clip_path(&id)?;
-    crate::platform::system::shell_open(&path.to_string_lossy());
+    let opened = tauri::async_runtime::spawn_blocking(move || {
+        crate::platform::system::shell_open(&path.to_string_lossy())
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    if !opened {
+        return Err("Impossible d’ouvrir ce clip dans un autre lecteur.".into());
+    }
     Ok(())
 }
 
@@ -221,12 +243,13 @@ pub async fn replay_relocate(
     authorize(&window)?;
     tauri::async_runtime::spawn_blocking(move || {
         let store = app.state::<Store>();
-        if let Some(path) = rfd::FileDialog::new()
-            .set_parent(&window)
-            .set_title("Retrouver ce clip déplacé")
-            .add_filter("Vidéo MP4", &["mp4"])
-            .pick_file()
-        {
+        if let Some(path) = pick(move || {
+            rfd::FileDialog::new()
+                .set_parent(&window)
+                .set_title("Retrouver ce clip déplacé")
+                .add_filter("Vidéo MP4", &["mp4"])
+                .pick_file()
+        })? {
             store.relocate(&id, path)?;
         }
         store.shared.notify();

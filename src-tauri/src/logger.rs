@@ -25,7 +25,10 @@ pub fn log(message: &str) {
     let Some(path) = LOG_PATH.get() else { return };
     let _guard = WRITE_LOCK.lock();
 
-    if fs::metadata(path).map(|m| m.len() > MAX_LOG_BYTES).unwrap_or(false) {
+    if fs::metadata(path)
+        .map(|m| m.len() > MAX_LOG_BYTES)
+        .unwrap_or(false)
+    {
         let old = path.with_extension("log.old");
         let _ = fs::remove_file(&old);
         let _ = fs::rename(path, &old);
@@ -38,7 +41,9 @@ pub fn log(message: &str) {
 
 /// Horodatage ISO 8601 UTC sans dépendance externe.
 pub fn iso_now() -> String {
-    let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     let secs = now.as_secs() as i64;
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     let (hour, minute, second) = (rem / 3600, (rem % 3600) / 60, rem % 60);

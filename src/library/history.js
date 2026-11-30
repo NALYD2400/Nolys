@@ -30,8 +30,8 @@ const shellMarkup = `
 </div>`;
 
 function rowMarkup(item, { current, playing, favorite, provider, index }) {
-    const sub = [e(item.artist), `${icon(String(provider.icon || 'ph-music-notes').replace(/^ph-/, ''), 'ph-bold')} ${e(provider.label)}`];
-    if ((item.playCount || 1) > 1) sub.push(`${item.playCount} écoutes`);
+    const sub = [`<span class="row-artist">${e(item.artist)}</span>`, `<span>${icon(String(provider.icon || 'ph-music-notes').replace(/^ph-/, ''), 'ph-bold')} ${e(provider.label)}</span>`];
+    if ((item.playCount || 1) > 1) sub.push(`<span>${item.playCount} écoutes</span>`);
     const art = item.cover ? `<img src="${e(item.cover)}" alt="" loading="lazy" decoding="async">` : icon('music-note', 'ph-fill');
     const hint = item.localTrackId ? 'play' : 'magnifying-glass';
     const state = current ? `<span class="cover-state ${playing ? 'is-playing' : ''}" aria-hidden="true"><i></i><i></i><i></i></span>` : `<span class="cover-play" aria-hidden="true">${icon(hint, hint === 'play' ? 'ph-fill' : 'ph-bold')}</span>`;

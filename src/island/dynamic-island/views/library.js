@@ -4,10 +4,10 @@ import { mountLibrary } from '../../../library/controller.js';
  * Fin du ressort de la capsule. La taille est animée en mise en page : construire la liste
  * pendant ce temps faisait accrocher la fin de l'ouverture.
  */
-export function capsuleSettled(el) {
+export async function capsuleSettled(el) {
     // Both dimensions must finish; a short width transition must not release a longer height.
     const transitions = el.getAnimations().filter(animation => ['width', 'height'].includes(animation.transitionProperty));
-    return Promise.allSettled(transitions.map(animation => animation.finished));
+    await Promise.allSettled(transitions.map(animation => animation.finished));
 }
 
 /**
@@ -34,7 +34,8 @@ function writeStoredFit(mode, height) {
 
 /** Verre posé une fois la cascade des lignes jouée : sa première initialisation GPU est lourde. */
 export function afterIntro(callback) {
-    (window.requestIdleCallback || setTimeout)(callback, { timeout: 700 });
+    if (window.requestIdleCallback) window.requestIdleCallback(callback, { timeout: 700 });
+    else setTimeout(callback, 0);
 }
 
 /** Bibliothèque : un mode de l’Island comme les autres. Le son vit dans `localPlayer`. */

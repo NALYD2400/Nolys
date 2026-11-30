@@ -7,6 +7,7 @@ import { themeLook } from '../../../shared/theme-look.js';
 import { readMenus, visibleMenuEntries } from '../../../shared/menu-config.js';
 import { isTextInputEvent } from '../../../shared/context-menu.js';
 import { renderModuleArtwork } from '../../../shared/module-art.js';
+import { applyMenuWindowsIcons } from '../../../shared/shortcut-art.js';
 
 /** Méthodes de l'Island qu'un bouton peut appeler par `data-island-action` (liste fermée). */
 const ISLAND_ACTIONS = new Set([
@@ -34,7 +35,8 @@ export const eventMethods = {
             const target = e.composedPath().find(node => node instanceof Element);
             const rect = (target || this.el).getBoundingClientRect();
             this.showContextMenu(rect.left, rect.bottom);
-            document.querySelector('#island-context-menu [role="menuitem"]')?.focus({ preventScroll: true });
+            const firstItem = document.querySelector('#island-context-menu [role="menuitem"]');
+            if (firstItem instanceof HTMLElement) firstItem.focus({ preventScroll: true });
         });
 
         this.el.addEventListener('click', (e) => {
@@ -77,10 +79,13 @@ export const eventMethods = {
 
         window.addEventListener('liquid-eco-mode-changed', (e) => {
             const ecoHadFocus = document.activeElement?.id === 'ic-eco';
-            localStorage.setItem('liquid_eco_mode', !!e.detail);
+            localStorage.setItem('liquid_eco_mode', String(Boolean(/** @type {CustomEvent} */ (e).detail)));
             this.syncEcoMode();
             this.renderContent();
-            if (ecoHadFocus) this.content.querySelector('#ic-eco')?.focus({ preventScroll: true });
+            if (ecoHadFocus) {
+                const ecoButton = this.content.querySelector('#ic-eco');
+                if (ecoButton instanceof HTMLElement) ecoButton.focus({ preventScroll: true });
+            }
         });
 
         // Permanent delegated mousedown listener for progress bar scrubbing (persists across re-renders)
@@ -193,7 +198,10 @@ export const eventMethods = {
             if (!(image instanceof HTMLImageElement) || !image.dataset.fallback) return;
             if (image.dataset.fallback === 'next') {
                 image.style.display = 'none';
-                if (image.nextElementSibling) image.nextElementSibling.style.display = 'inline-flex';
+                if (image.nextElementSibling instanceof HTMLElement) {
+                    image.nextElementSibling.hidden = false;
+                    image.nextElementSibling.style.display = 'inline-flex';
+                }
             } else if (image.dataset.fallback === 'note') {
                 const note = document.createElement('div');
                 note.className = 'idle-cover-fallback';
@@ -242,7 +250,7 @@ export const eventMethods = {
         document.addEventListener('click', (e) => {
             if (this.isContextMenuOpen) {
                 const menu = document.getElementById('island-context-menu');
-                if (!menu || !menu.contains(e.target)) {
+                if (!menu || !(e.target instanceof Node) || !menu.contains(e.target)) {
                     this.closeContextMenu();
                     e.stopPropagation();
                     e.preventDefault();
@@ -258,12 +266,46 @@ export const eventMethods = {
 
         // Close when the window loses focus (clicking on taskbar, desktop, or other apps)
         window.addEventListener('blur', () => {
+            if (this.isScrubbing) {
+                this.isScrubbing = false;
+                this.scrubbingBar?.classList.remove('active');
+                this.scrubbingBar = null;
+            }
+            if (this.isScrubbingMixer) {
+                this.isScrubbingMixer = false;
+                this.scrubbingPid = null;
+                this.activeMixerSlider = null;
+            }
             this.closeContextMenu();
             this.collapseIsland();
         });
 
+        this.content.addEventListener('keydown', (e) => {
+            const progBar = e.target instanceof Element ? e.target.closest('.progress-bar[role="slider"]') : null;
+            if (!progBar || !this.musicData?.duration) return;
+            const duration = Number(this.musicData.duration) || 0;
+            if (!duration) return;
+            const current = this.getEstimatedMediaProgress();
+            let targetMs = null;
+            if (e.key === 'ArrowLeft') targetMs = current - 5000;
+            else if (e.key === 'ArrowRight') targetMs = current + 5000;
+            else if (e.key === 'PageDown') targetMs = current - 15000;
+            else if (e.key === 'PageUp') targetMs = current + 15000;
+            else if (e.key === 'Home') targetMs = 0;
+            else if (e.key === 'End') targetMs = duration;
+            if (targetMs === null) return;
+            e.preventDefault();
+            e.stopPropagation();
+            targetMs = Math.max(0, Math.min(duration, Math.round(targetMs)));
+            this.musicData.progress = targetMs;
+            this.lastMediaUpdate = Date.now();
+            this.suppressProgressUpdatesUntil = Date.now() + 1500;
+            this.updateProgressVisual(targetMs, duration);
+            window.spotifyControl?.(`seek ${targetMs}`);
+        });
+
         window.addEventListener('liquid-island-config-changed', (e) => {
-            this._islandConfig = e.detail;
+            this._islandConfig = /** @type {CustomEvent} */ (e).detail;
             this._updateVizCanvas();
         });
         if (ipcRenderer) {
@@ -310,7 +352,7 @@ export const eventMethods = {
         const hasMedia = menus.showMedia && isHistoryTrack(this.musicData || {});
         const micOn = Boolean(this.micConfig?.enabled);
         const isCurrent = (mode) => this.isExpanded && this.mode === mode;
-        const item = (action, icon, label, { extraClass = '', badge = '', command, preferIcon } = {}) => `
+        const item = (action, icon, label, { extraClass = '', badge = '', command = undefined, preferIcon = false } = {}) => `
             <button type="button" class="context-menu-item ${extraClass}" role="menuitem" data-action="${action}">
                 ${renderModuleArtwork(action, command, icon, preferIcon) || `<i class="ph ${icon}" aria-hidden="true"></i>`}
                 <span>${escapeHtml(label)}</span>
@@ -343,14 +385,14 @@ export const eventMethods = {
 
         const menu = document.createElement('div');
         menu.id = 'island-context-menu';
-        menu.className = `context-menu context-menu-${look.material}`;
+        menu.className = 'context-menu';
         menu.style.setProperty('--menu-accent', look.accent);
         menu.style.setProperty('--menu-accent-rgb', look.accentRgb);
         menu.setAttribute('role', 'menu');
         menu.setAttribute('aria-label', 'Raccourcis Nolys');
         menu.tabIndex = -1;
         menu.innerHTML = `
-            <div class="context-menu-bg"></div>
+            <div class="island-glass-backdrop context-menu-backdrop" aria-hidden="true"><div class="island-bg-layer"></div></div>
             ${mediaSection}
             <div class="context-menu-entries">
                 ${menuEntries.map(entry => item(entry.id, entry.icon, entry.label, {
@@ -363,13 +405,16 @@ export const eventMethods = {
             ${item('customize-menu', 'ph-pencil-simple', 'Personnaliser ce menu…')}
         `;
 
-        if (art) {
-            const bgLayer = menu.querySelector('.context-menu-bg');
-            bgLayer.style.backgroundImage = `url("${art.replace(/\\/g, '/').replace(/"/g, '%22')}")`;
-            bgLayer.style.opacity = '0.3';
+        const islandBackground = this.el.querySelector('.island-bg-layer');
+        const menuBackground = menu.querySelector('.island-bg-layer');
+        if (islandBackground instanceof HTMLElement && menuBackground instanceof HTMLElement) {
+            menuBackground.style.backgroundImage = islandBackground.style.backgroundImage;
+            menuBackground.style.opacity = islandBackground.style.opacity;
+            menuBackground.style.filter = islandBackground.style.filter;
         }
 
         document.body.appendChild(menu);
+        applyMenuWindowsIcons(menu, menuEntries, 'data-action');
 
         // Placement : on mesure le vrai menu et on le garde dans la fenêtre ;
         // l'animation part du coin le plus proche du curseur.
@@ -422,21 +467,21 @@ export const eventMethods = {
         };
 
         menu.addEventListener('click', (e) => {
-            const target = e.target.closest('[data-action]');
+            const target = e.target instanceof Element ? e.target.closest('[data-action]') : null;
             if (!target) return;
             e.stopPropagation();
             runAction(target.getAttribute('data-action'));
         });
 
         // Clavier : flèches pour naviguer, Entrée pour valider (bouton natif), Échap pour fermer.
-        const entries = [...menu.querySelectorAll('[role="menuitem"]')];
+        const entries = /** @type {HTMLElement[]} */ ([...menu.querySelectorAll('[role="menuitem"]')]);
         entries.forEach(entry => { entry.tabIndex = -1; });
         menu.addEventListener('keydown', (e) => {
             e.stopPropagation();
             const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
             if (step) {
                 e.preventDefault();
-                const index = entries.indexOf(document.activeElement);
+                const index = document.activeElement instanceof HTMLElement ? entries.indexOf(document.activeElement) : -1;
                 const next = index === -1 ? (step > 0 ? 0 : entries.length - 1) : (index + step + entries.length) % entries.length;
                 entries[next].focus();
             } else if (e.key === 'Home' || e.key === 'End') {
@@ -452,8 +497,8 @@ export const eventMethods = {
         menu.addEventListener('contextmenu', event => event.preventDefault());
         // La souris et le clavier partagent la même surbrillance.
         menu.addEventListener('pointermove', (e) => {
-            const target = e.target.closest('[role="menuitem"]');
-            if (target && document.activeElement !== target) target.focus({ preventScroll: true });
+            const target = e.target instanceof Element ? e.target.closest('[role="menuitem"]') : null;
+            if (target instanceof HTMLElement && document.activeElement !== target) target.focus({ preventScroll: true });
         });
         menu.addEventListener('pointerleave', () => menu.focus({ preventScroll: true }));
         menu.focus({ preventScroll: true });

@@ -223,7 +223,7 @@ export const preferenceMethods = {
         toolbar.dataset.ready = 'true';
 
         toolbar.addEventListener('click', (e) => {
-            const action = e.target.closest('[data-layout]')?.dataset.layout;
+            const action = e.target instanceof Element ? e.target.closest('[data-layout]')?.getAttribute('data-layout') : undefined;
             if (!action || this._layoutFinishing) return;
             e.stopPropagation();
             if (action === 'smaller' || action === 'bigger') {

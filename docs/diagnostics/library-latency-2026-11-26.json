@@ -1,0 +1,79 @@
+[
+  {
+    "name": "page suivante",
+    "handlerMs": 7.699999999720603,
+    "twoFramesMs": 35.5,
+    "count": 150,
+    "first": "t150"
+  },
+  {
+    "name": "page suivante",
+    "handlerMs": 6.400000000372529,
+    "twoFramesMs": 36.40000000037253,
+    "count": 150,
+    "first": "t300"
+  },
+  {
+    "name": "page suivante",
+    "handlerMs": 7.100000000093132,
+    "twoFramesMs": 35.60000000009313,
+    "count": 150,
+    "first": "t450"
+  },
+  {
+    "name": "page suivante",
+    "handlerMs": 7.5,
+    "twoFramesMs": 34.799999999813735,
+    "count": 150,
+    "first": "t600"
+  },
+  {
+    "name": "page suivante",
+    "handlerMs": 6.400000000372529,
+    "twoFramesMs": 36.3000000002794,
+    "count": 150,
+    "first": "t750"
+  },
+  {
+    "name": "recherche M",
+    "handlerMs": 9.399999999906868,
+    "twoFramesMs": 35.89999999990687,
+    "count": 150,
+    "first": "t0"
+  },
+  {
+    "name": "recherche Mo",
+    "handlerMs": 7.399999999906868,
+    "twoFramesMs": 35,
+    "count": 150,
+    "first": "t0"
+  },
+  {
+    "name": "recherche Morceau 2",
+    "handlerMs": 7.599999999627471,
+    "twoFramesMs": 35.09999999962747,
+    "count": 150,
+    "first": "t2000"
+  },
+  {
+    "name": "recherche Morceau 29",
+    "handlerMs": 6,
+    "twoFramesMs": 29.40000000037253,
+    "count": 100,
+    "first": "t2900"
+  },
+  {
+    "name": "recherche Morceau 2999",
+    "handlerMs": 3.1000000000931323,
+    "twoFramesMs": 6.600000000093132,
+    "count": 1,
+    "first": "t2999"
+  },
+  {
+    "name": "recherche ",
+    "handlerMs": 6.2000000001862645,
+    "twoFramesMs": 32.60000000009313,
+    "count": 150,
+    "first": "t0"
+  }
+]

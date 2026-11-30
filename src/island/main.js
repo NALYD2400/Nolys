@@ -91,11 +91,16 @@ document.addEventListener('DOMContentLoaded', () => {
         onError: message => island.showNotification('Bibliothèque', message, 'ph-warning-circle'),
     });
     island.localPlayer.init()
-        .then(() => (window.requestIdleCallback || setTimeout)(() => {
-            warmLibrary(island.localPlayer);
-            // Réglages : code téléchargé au repos, pour une première ouverture sans attente.
-            (window.requestIdleCallback || setTimeout)(warmSettingsView, { timeout: 4000 });
-        }, { timeout: 4000 }))
+        .then(() => {
+            const scheduleIdle = (cb) => window.requestIdleCallback
+                ? window.requestIdleCallback(cb, { timeout: 4000 })
+                : setTimeout(cb, 0);
+            scheduleIdle(() => {
+                warmLibrary(island.localPlayer);
+                // Réglages : code téléchargé au repos, pour une première ouverture sans attente.
+                scheduleIdle(warmSettingsView);
+            });
+        })
         .catch(error => console.warn('[Library]', error));
 
     window.addEventListener('nolys-preferences-restored', () => {

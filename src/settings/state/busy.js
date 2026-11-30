@@ -4,8 +4,10 @@
  * la vue se déclare occupée et le repli est ignoré (voir collapseIsland).
  */
 let count = 0;
-let listener = () => {};
+/** @type {(busy: boolean) => void} */
+let listener = (_busy) => {};
 
+/** @param {(busy: boolean) => void} callback */
 export function onBusyChange(callback) {
     listener = callback;
     return () => {

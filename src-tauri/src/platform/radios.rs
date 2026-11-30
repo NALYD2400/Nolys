@@ -8,8 +8,12 @@ use std::time::{Duration, Instant};
 
 fn find_radio(kind: RadioKind) -> Result<Option<Radio>, &'static str> {
     com::ensure_mta();
-    let radios = Radio::GetRadiosAsync().and_then(|op| op.join()).map_err(|_| "unknown")?;
-    Ok(radios.into_iter().find(|radio| radio.Kind().map(|k| k == kind).unwrap_or(false)))
+    let radios = Radio::GetRadiosAsync()
+        .and_then(|op| op.join())
+        .map_err(|_| "unknown")?;
+    Ok(radios
+        .into_iter()
+        .find(|radio| radio.Kind().map(|k| k == kind).unwrap_or(false)))
 }
 
 pub fn status(kind: RadioKind) -> String {
@@ -28,13 +32,17 @@ pub fn set_enabled(kind: RadioKind, enabled: bool) -> String {
     com::ensure_mta();
     // Reading radio state needs no access request; only changes ask Windows.
     match Radio::RequestAccessAsync().and_then(|op| op.join()) {
-        Ok(RadioAccessStatus::Allowed) => {},
+        Ok(RadioAccessStatus::Allowed) => {}
         Ok(_) => return "denied".into(),
         Err(_) => return "unknown".into(),
     }
     match find_radio(kind) {
         Ok(Some(radio)) => {
-            let target = if enabled { RadioState::On } else { RadioState::Off };
+            let target = if enabled {
+                RadioState::On
+            } else {
+                RadioState::Off
+            };
             match radio.SetStateAsync(target).and_then(|op| op.join()) {
                 Ok(RadioAccessStatus::Allowed) => {
                     // Allowed acknowledges the request, not the final hardware state.
@@ -48,7 +56,7 @@ pub fn set_enabled(kind: RadioKind, enabled: bool) -> String {
                             _ => std::thread::sleep(Duration::from_millis(50)),
                         }
                     }
-                },
+                }
                 Ok(_) => "failed".into(),
                 Err(error) => format!("error: {}", error.message()),
             }

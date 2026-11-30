@@ -59,15 +59,16 @@ export const ThemeService = {
         const island = document.getElementById('dynamic-island');
         if (!island) return;
 
-        // Custom fluid dark crystal settings
-        const opacity = config.opacity !== undefined ? config.opacity : 92;
-        island.style.setProperty('--island-bg', `rgba(10, 10, 15, ${opacity / 100})`);
-        
-        const blur = config.blur !== undefined ? config.blur : 30;
-        island.style.setProperty('--island-blur', `${blur}px`);
+        // La capsule, ses satellites et le clic droit héritent des mêmes réglages.
+        const root = document.documentElement;
+        const opacity = Number(config.opacity ?? 92);
+        const percent = Number.isFinite(opacity) ? Math.max(10, Math.min(100, opacity)) : 92;
+        root.style.setProperty('--island-opacity', String(percent / 100));
+        root.style.setProperty('--island-blur', `${config.blur ?? 30}px`);
 
         // Material and Grain styling
-        const material = config.materialStyle || 'glass';
+        const material = ['glass', 'metal', 'holo'].includes(config.materialStyle) ? config.materialStyle : 'glass';
+        root.dataset.islandMaterial = material;
         island.classList.remove('material-glass', 'material-metal', 'material-holo');
         island.classList.add(`material-${material}`);
 
@@ -105,10 +106,10 @@ export const ThemeService = {
         }
 
         const bgLayer = island.querySelector('.island-bg-layer');
-        if (bgLayer) {
+        if (bgLayer instanceof HTMLElement) {
             const background = offlineArt(config.bgImage);
             bgLayer.style.backgroundImage = background ? `url(${JSON.stringify(background.replace(/\\/g, '/'))})` : 'none';
-            bgLayer.style.opacity = background ? (config.imgOpacity ?? 100) / 100 : '0';
+            bgLayer.style.opacity = background ? String((config.imgOpacity ?? 100) / 100) : '0';
         }
     },
 

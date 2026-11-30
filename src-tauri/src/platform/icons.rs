@@ -9,14 +9,15 @@ use base64::Engine;
 use parking_lot::Mutex;
 use windows::core::HSTRING;
 use windows::Win32::Graphics::Gdi::{
-    CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO, BITMAPINFOHEADER,
-    BI_RGB, DIB_RGB_COLORS, HGDIOBJ,
+    CreateCompatibleDC, DeleteDC, DeleteObject, GetDIBits, GetObjectW, BITMAP, BITMAPINFO,
+    BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HGDIOBJ,
 };
 use windows::Win32::Storage::FileSystem::FILE_FLAGS_AND_ATTRIBUTES;
 use windows::Win32::UI::Shell::{SHGetFileInfoW, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON};
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, HICON, ICONINFO};
 
-static ICON_CACHE: LazyLock<Mutex<HashMap<String, String>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ICON_CACHE: LazyLock<Mutex<HashMap<String, String>>> =
+    LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Icône associée à un fichier, en `data:image/png;base64,…` (mise en cache).
 pub fn icon_data_url(path: &str) -> String {
@@ -44,7 +45,9 @@ pub fn resolve_file(raw: &str) -> Option<PathBuf> {
         return Some(in_system32);
     }
     std::env::var_os("PATH").and_then(|paths| {
-        std::env::split_paths(&paths).map(|dir| dir.join(raw)).find(|candidate| candidate.is_file())
+        std::env::split_paths(&paths)
+            .map(|dir| dir.join(raw))
+            .find(|candidate| candidate.is_file())
     })
 }
 
@@ -96,7 +99,12 @@ fn extract(path: &str) -> Option<String> {
     unsafe {
         let _ = DestroyIcon(info.hIcon);
     }
-    png.map(|bytes| format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+    png.map(|bytes| {
+        format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        )
+    })
 }
 
 fn hicon_to_png(icon: HICON) -> Option<Vec<u8>> {
@@ -111,7 +119,11 @@ fn hicon_to_png(icon: HICON) -> Option<Vec<u8>> {
                 return None;
             }
             let mut bitmap = BITMAP::default();
-            GetObjectW(HGDIOBJ(color.0), std::mem::size_of::<BITMAP>() as i32, Some(&mut bitmap as *mut _ as *mut _));
+            GetObjectW(
+                HGDIOBJ(color.0),
+                std::mem::size_of::<BITMAP>() as i32,
+                Some(&mut bitmap as *mut _ as *mut _),
+            );
             let (width, height) = (bitmap.bmWidth, bitmap.bmHeight);
             if width <= 0 || height <= 0 {
                 return None;
@@ -131,13 +143,29 @@ fn hicon_to_png(icon: HICON) -> Option<Vec<u8>> {
                 ..Default::default()
             };
             let mut pixels = vec![0u8; (width * height * 4) as usize];
-            let lines = GetDIBits(dc, color, 0, height as u32, Some(pixels.as_mut_ptr() as *mut _), &mut header, DIB_RGB_COLORS);
+            let lines = GetDIBits(
+                dc,
+                color,
+                0,
+                height as u32,
+                Some(pixels.as_mut_ptr() as *mut _),
+                &mut header,
+                DIB_RGB_COLORS,
+            );
 
             // Icônes sans canal alpha : on reconstruit la transparence depuis le masque.
             let has_alpha = pixels.chunks_exact(4).any(|px| px[3] != 0);
             if lines > 0 && !has_alpha && !mask.is_invalid() {
                 let mut mask_pixels = vec![0u8; (width * height * 4) as usize];
-                GetDIBits(dc, mask, 0, height as u32, Some(mask_pixels.as_mut_ptr() as *mut _), &mut header, DIB_RGB_COLORS);
+                GetDIBits(
+                    dc,
+                    mask,
+                    0,
+                    height as u32,
+                    Some(mask_pixels.as_mut_ptr() as *mut _),
+                    &mut header,
+                    DIB_RGB_COLORS,
+                );
                 for (px, m) in pixels.chunks_exact_mut(4).zip(mask_pixels.chunks_exact(4)) {
                     px[3] = if m[0] == 0 { 255 } else { 0 };
                 }
@@ -152,7 +180,9 @@ fn hicon_to_png(icon: HICON) -> Option<Vec<u8>> {
             }
             let image = image::RgbaImage::from_raw(width as u32, height as u32, pixels)?;
             let mut png = Vec::new();
-            image.write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png).ok()?;
+            image
+                .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
+                .ok()?;
             Some(png)
         })();
 

@@ -1,16 +1,16 @@
 //! Nolys — point d'entrée de l'application Tauri.
 
 mod commands;
-mod preferences;
 mod events;
 mod files;
-mod replay;
 mod island;
-mod logger;
 mod library;
+mod logger;
 mod media;
 mod migration;
 mod platform;
+mod preferences;
+mod replay;
 mod shortcut;
 mod state;
 mod tray;
@@ -40,8 +40,12 @@ pub fn run() {
             }
         }));
     }
-    builder.plugin(tauri_plugin_global_shortcut::Builder::new().build())
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, None))
+    builder
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             setup(app.handle())?;
@@ -157,23 +161,53 @@ pub fn run() {
 }
 
 fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    let dev_data = if cfg!(debug_assertions) { std::env::var_os("NOLYS_DEV_DATA_DIR").map(std::path::PathBuf::from) } else { None };
+    let dev_data = if cfg!(debug_assertions) {
+        std::env::var_os("NOLYS_DEV_DATA_DIR").map(std::path::PathBuf::from)
+    } else {
+        None
+    };
     let isolated = dev_data.is_some();
     let data_dir = dev_data.unwrap_or(app.path().app_data_dir()?);
     std::fs::create_dir_all(&data_dir)?;
     logger::init(data_dir.clone());
     app.manage(library::Store::new(data_dir.clone()));
-    let exports = if isolated { data_dir.join("Exports") } else { app.path().document_dir()?.join("Nolys").join("Exports") };
+    let exports = if isolated {
+        data_dir.join("Exports")
+    } else {
+        app.path().document_dir()?.join("Nolys").join("Exports")
+    };
     app.manage(files::Store::new(data_dir.clone(), exports));
-    let videos = if isolated { data_dir.join("Videos") } else { app.path().video_dir().unwrap_or(app.path().document_dir()?).join("Nolys") };
-    app.manage(replay::Store::new(data_dir.clone(), videos, app.path().resource_dir()?));
+    let videos = if isolated {
+        data_dir.join("Videos")
+    } else {
+        app.path()
+            .video_dir()
+            .unwrap_or(app.path().document_dir()?)
+            .join("Nolys")
+    };
+    app.manage(replay::Store::new(
+        data_dir.clone(),
+        videos,
+        app.path().resource_dir()?,
+    ));
     app.state::<replay::Store>().attach(app.clone());
-    logger::log(&format!("[App] Starting Nolys {}", app.package_info().version));
-    if !isolated { migration::import_legacy_files(&data_dir); }
+    logger::log(&format!(
+        "[App] Starting Nolys {}",
+        app.package_info().version
+    ));
+    if !isolated {
+        migration::import_legacy_files(&data_dir);
+    }
     platform::mic_monitor::init(&data_dir);
-    let legacy_settings = if isolated { None } else { migration::legacy_settings_script(&data_dir) };
+    let legacy_settings = if isolated {
+        None
+    } else {
+        migration::legacy_settings_script(&data_dir)
+    };
     let ui_settings = ui_settings::Store::load(&data_dir);
-    if !isolated { ui_settings::import_installed_settings(app, &ui_settings, &data_dir); }
+    if !isolated {
+        ui_settings::import_installed_settings(app, &ui_settings, &data_dir);
+    }
     platform::http::set_offline(ui_settings.get("liquid_offline_mode").as_deref() == Some("true"));
     app.manage(ui_settings);
 
@@ -196,12 +230,15 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
     island::hit_test::start(app.clone());
     island::start_watchdog(app.clone());
 
+    let wallpaper = app.state::<AppState>().wallpaper.clone();
+    tauri::async_runtime::spawn_blocking(move || wallpaper.store_original());
+
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(2500)).await;
-        let wallpaper = handle.state::<AppState>().wallpaper.clone();
-        tauri::async_runtime::spawn_blocking(move || wallpaper.store_original());
-        if !isolated { updater::check(handle).await; }
+        if !isolated {
+            updater::check(handle).await;
+        }
     });
     Ok(())
 }
@@ -209,16 +246,22 @@ fn setup(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
 /// Quitte proprement : restaure le fond d'écran d'origine si la synchro était active.
 pub fn quit(app: &AppHandle) {
     static QUITTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if QUITTING.swap(true, std::sync::atomic::Ordering::SeqCst) { return; }
+    if QUITTING.swap(true, std::sync::atomic::Ordering::SeqCst) {
+        return;
+    }
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         match updater::prepare_shutdown(&handle).await {
             Ok(_) => handle.exit(0),
             Err(error) => {
                 logger::log(&format!("[App] Shutdown interrupted: {error}"));
-                let _ = handle.emit_to(island::LABEL, events::TRIGGER_NOTIF, serde_json::json!({
-                    "title":"Fermeture interrompue", "message":error, "icon":"ph-warning-circle"
-                }));
+                let _ = handle.emit_to(
+                    island::LABEL,
+                    events::TRIGGER_NOTIF,
+                    serde_json::json!({
+                        "title":"Fermeture interrompue", "message":error, "icon":"ph-warning-circle"
+                    }),
+                );
                 QUITTING.store(false, std::sync::atomic::Ordering::SeqCst);
             }
         }

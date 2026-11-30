@@ -32,7 +32,9 @@ fn parent_name(path: &str) -> String {
 /// Même fichier audio rangé ailleurs : même nom de fichier et même durée.
 fn same_audio(a: &Track, b: &Track) -> bool {
     file_name(&a.path) == file_name(&b.path)
-        && (a.duration == 0 || b.duration == 0 || a.duration.abs_diff(b.duration) <= DURATION_TOLERANCE_MS)
+        && (a.duration == 0
+            || b.duration == 0
+            || a.duration.abs_diff(b.duration) <= DURATION_TOLERANCE_MS)
 }
 
 /// L'original prend le chemin et les informations du fichier retrouvé, garde son identité.
@@ -73,7 +75,9 @@ pub fn merge_moved(library: &mut Library, exists: impl Fn(&str) -> bool) -> usiz
             .tracks
             .iter()
             .enumerate()
-            .filter(|(index, other)| present[*index] && !taken.contains(index) && same_audio(track, other))
+            .filter(|(index, other)| {
+                present[*index] && !taken.contains(index) && same_audio(track, other)
+            })
             .map(|(index, _)| index)
             .collect();
         // Plusieurs copies : on préfère celle dont le dossier porte le même nom.
@@ -110,13 +114,21 @@ pub fn merge_moved(library: &mut Library, exists: impl Fn(&str) -> bool) -> usiz
 /// Ancien et nouvel emplacement du dossier déplacé, déduits d'un fichier retrouvé à la main :
 /// on retire la fin de chemin commune (« Album\titre.mp3 »).
 pub fn moved_folder(old: &str, new: &str) -> Option<(PathBuf, PathBuf)> {
-    let old: Vec<_> = Path::new(old.trim_start_matches(r"\\?\")).components().collect();
+    let old: Vec<_> = Path::new(old.trim_start_matches(r"\\?\"))
+        .components()
+        .collect();
     let new_path = Path::new(new);
     let new: Vec<_> = new_path.components().collect();
     let mut common = 0;
     while common < old.len().min(new.len())
-        && old[old.len() - 1 - common].as_os_str().to_string_lossy().to_lowercase()
-            == new[new.len() - 1 - common].as_os_str().to_string_lossy().to_lowercase()
+        && old[old.len() - 1 - common]
+            .as_os_str()
+            .to_string_lossy()
+            .to_lowercase()
+            == new[new.len() - 1 - common]
+                .as_os_str()
+                .to_string_lossy()
+                .to_lowercase()
     {
         common += 1;
     }
@@ -147,7 +159,13 @@ pub fn relink(
     exists: impl Fn(&str) -> bool,
     mut read: impl FnMut(&Path) -> Track,
 ) -> Result<usize, String> {
-    let old_path = library.tracks.iter().find(|t| t.id == id).ok_or("Morceau introuvable.")?.path.clone();
+    let old_path = library
+        .tracks
+        .iter()
+        .find(|t| t.id == id)
+        .ok_or("Morceau introuvable.")?
+        .path
+        .clone();
     let mut targets = vec![(id.to_string(), path.to_path_buf())];
     if let Some((old_root, new_root)) = moved_folder(&old_path, &path.to_string_lossy()) {
         for track in &library.tracks {
@@ -165,7 +183,11 @@ pub fn relink(
     let mut removed = HashSet::new();
     for (target, file) in &targets {
         let key = super::path_key(&file.to_string_lossy());
-        let duplicate = library.tracks.iter().find(|t| &t.id != target && super::path_key(&t.path) == key).cloned();
+        let duplicate = library
+            .tracks
+            .iter()
+            .find(|t| &t.id != target && super::path_key(&t.path) == key)
+            .cloned();
         let replacement = match duplicate {
             Some(copy) => {
                 removed.insert(copy.id.clone());
@@ -189,20 +211,34 @@ mod tests {
     use crate::library::Playlist;
 
     fn track(id: &str, path: &str, duration: u64) -> Track {
-        Track { id: id.into(), path: path.into(), title: id.into(), duration, added_at: 10, ..Track::default() }
+        Track {
+            id: id.into(),
+            path: path.into(),
+            title: id.into(),
+            duration,
+            added_at: 10,
+            ..Track::default()
+        }
     }
 
     #[test]
     fn moved_then_reimported_tracks_are_merged_into_originals() {
         let mut library = Library {
             tracks: vec![
-                Track { favorite: true, ..track("old-a", r"\\?\C:\Bureau\Playlist\a.mp3", 120_000) },
+                Track {
+                    favorite: true,
+                    ..track("old-a", r"\\?\C:\Bureau\Playlist\a.mp3", 120_000)
+                },
                 track("old-b", r"\\?\C:\Bureau\Playlist\b.mp3", 90_000),
                 track("new-a", r"\\?\D:\Musique\Playlist\a.mp3", 120_400),
                 track("new-b", r"\\?\D:\Musique\Playlist\b.mp3", 90_000),
                 track("other", r"\\?\D:\Musique\c.mp3", 60_000),
             ],
-            playlists: vec![Playlist { id: "p".into(), name: "P".into(), track_ids: vec!["old-a".into(), "new-b".into(), "old-b".into()] }],
+            playlists: vec![Playlist {
+                id: "p".into(),
+                name: "P".into(),
+                track_ids: vec!["old-a".into(), "new-b".into(), "old-b".into()],
+            }],
         };
         let merged = merge_moved(&mut library, |path| path.starts_with(r"\\?\D:"));
         assert_eq!(merged, 2);
@@ -216,7 +252,11 @@ mod tests {
     #[test]
     fn different_duration_or_name_is_not_the_same_file() {
         let mut library = Library {
-            tracks: vec![track("old", r"C:\A\a.mp3", 120_000), track("new", r"D:\A\a.mp3", 200_000), track("x", r"D:\A\b.mp3", 120_000)],
+            tracks: vec![
+                track("old", r"C:\A\a.mp3", 120_000),
+                track("new", r"D:\A\a.mp3", 200_000),
+                track("x", r"D:\A\b.mp3", 120_000),
+            ],
             playlists: vec![],
         };
         assert_eq!(merge_moved(&mut library, |path| path.starts_with("D:")), 0);
@@ -232,10 +272,21 @@ mod tests {
                 track("dup-b", r"D:\Musique\Playlist\b.mp3", 1),
                 track("far", r"C:\Autre\c.mp3", 1),
             ],
-            playlists: vec![Playlist { id: "p".into(), name: "P".into(), track_ids: vec!["dup-b".into(), "a".into()] }],
+            playlists: vec![Playlist {
+                id: "p".into(),
+                name: "P".into(),
+                track_ids: vec!["dup-b".into(), "a".into()],
+            }],
         };
         let exists = |path: &str| path.starts_with("D:");
-        let found = relink(&mut library, "a", Path::new(r"D:\Musique\Playlist\a.mp3"), exists, |path| track("lu", &path.to_string_lossy(), 1)).unwrap();
+        let found = relink(
+            &mut library,
+            "a",
+            Path::new(r"D:\Musique\Playlist\a.mp3"),
+            exists,
+            |path| track("lu", &path.to_string_lossy(), 1),
+        )
+        .unwrap();
         assert_eq!(found, 1);
         let ids: Vec<_> = library.tracks.iter().map(|t| t.id.as_str()).collect();
         assert_eq!(ids, ["a", "b", "far"]);
@@ -247,10 +298,17 @@ mod tests {
 
     #[test]
     fn folder_move_is_deduced_from_one_file() {
-        let (old, new) = moved_folder(r"\\?\C:\Users\d\Desktop\Playlist\Album\a.mp3", r"\\?\D:\Musique\Playlist\Album\a.mp3").unwrap();
+        let (old, new) = moved_folder(
+            r"\\?\C:\Users\d\Desktop\Playlist\Album\a.mp3",
+            r"\\?\D:\Musique\Playlist\Album\a.mp3",
+        )
+        .unwrap();
         assert_eq!(old, PathBuf::from(r"C:\Users\d\Desktop"));
         assert_eq!(new, PathBuf::from(r"\\?\D:\Musique"));
-        assert_eq!(follow_move(r"\\?\C:\Users\d\Desktop\Playlist\b.mp3", &old, &new), Some(PathBuf::from(r"\\?\D:\Musique\Playlist\b.mp3")));
+        assert_eq!(
+            follow_move(r"\\?\C:\Users\d\Desktop\Playlist\b.mp3", &old, &new),
+            Some(PathBuf::from(r"\\?\D:\Musique\Playlist\b.mp3"))
+        );
         assert_eq!(follow_move(r"C:\Ailleurs\c.mp3", &old, &new), None);
     }
 }

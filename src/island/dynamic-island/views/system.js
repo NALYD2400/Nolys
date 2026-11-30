@@ -2,9 +2,13 @@
 import { ipcRenderer } from '../../../shared/ipc.js';
 import { timerView } from './timer.js';
 import { percent, percentLabel } from '../../../shared/system-metrics.js';
+import { renderModuleArtwork } from '../../../shared/module-art.js';
 export { parseTimerInput, formatTimerPreset } from '../features/timer-state.js';
 
+/** @typedef {import('../DynamicIsland.js').DynamicIsland} Island */
+
 export const systemViews = {
+    /** @this {Island} */
     renderStats(stats) {
         const cpu = percent(stats?.cpu);
         const ram = percent(stats?.ram);
@@ -82,7 +86,7 @@ export const systemViews = {
             </div>
             <div style="display: flex; gap: 10px;">
                 <button class="island-action-btn menu-btn" data-island-action="setMode" data-arg="menu" title="Menu des modules">
-                    <i class="ph ph-squares-four"></i>
+                    ${renderModuleArtwork('menu')}
                 </button>
             </div>
         </div>
@@ -94,24 +98,41 @@ export const systemViews = {
     `;
     },
 
+    /** @this {Island} */
     async refreshNetwork() {
         if (this._networkPending || !this.isExpanded || this.mode !== 'network') return;
+        const token = this._networkToken || 0;
         this._networkPending = true;
         this._networkRequestedAt = Date.now();
         try {
             const sample = await ipcRenderer.invoke('get-hardware-telemetry');
+            if (token !== (this._networkToken || 0)) return;
             if (!sample || !Number.isFinite(sample.netDown) || !Number.isFinite(sample.netUp)) throw new Error('Débit indisponible');
             // The native counters report KiB/s; this view uses decimal megabits/s.
             this.networkState = { dl: Math.max(0, sample.netDown) * 1024 * 8 / 1_000_000, ul: Math.max(0, sample.netUp) * 1024 * 8 / 1_000_000 };
             this._networkAvailable = true;
         } catch {
+            if (token !== (this._networkToken || 0)) return;
             this._networkAvailable = false;
         } finally {
-            this._networkPending = false;
-            if (this.isExpanded && this.mode === 'network') this.renderNetwork();
+            if (token === (this._networkToken || 0)) {
+                this._networkPending = false;
+                this._networkRequestedAt = Date.now();
+                if (this.isExpanded && this.mode === 'network') this.renderNetwork();
+            }
         }
     },
 
+    /** @this {Island} */
+    leaveNetwork() {
+        this._networkToken = (this._networkToken || 0) + 1;
+        this._networkPending = false;
+        this._networkAvailable = false;
+        this._networkRequestedAt = 0;
+        this.networkState = { dl: 0, ul: 0 };
+    },
+
+    /** @this {Island} */
     renderNetwork() {
         this.networkState ??= { dl: 0, ul: 0 };
         if (!this._networkRequestedAt || Date.now() - this._networkRequestedAt > 900) this.refreshNetwork();
@@ -165,7 +186,7 @@ export const systemViews = {
                         <i class="ph ph-globe-stand"></i> Pulse Réseau
                     </div>
                     <button class="island-action-btn menu-btn" data-island-action="setMode" data-arg="menu" title="Menu des modules">
-                        <i class="ph ph-squares-four"></i>
+                        ${renderModuleArtwork('menu')}
                     </button>
                 </div>
 

@@ -29,7 +29,12 @@ export const playbackMethods = {
         if (fill) {
             fill.style.width = `${pct}%`;
             const bar = fill.closest('.progress-bar');
-            if (bar) bar.style.setProperty('--progress-pct', `${pct}%`);
+            if (bar) {
+                bar.style.setProperty('--progress-pct', `${pct}%`);
+                bar.setAttribute('aria-valuemax', String(Math.max(0, Math.round(safeDuration))));
+                bar.setAttribute('aria-valuenow', String(Math.round(safeProgress)));
+                bar.setAttribute('aria-valuetext', `${formatTime(safeProgress)} sur ${formatTime(safeDuration)}`);
+            }
         }
         if (timeEl) {
             timeEl.innerText = formatTime(safeProgress);
@@ -68,7 +73,7 @@ export const playbackMethods = {
         // Ce n'était pas le cas quand la pilule ou le lecteur n'étaient pas redessinés.
         document.querySelectorAll('.is-marquee').forEach((box) => box.classList.toggle('is-paused', !active));
         document.querySelectorAll('.play-btn i, #ic-np-play-btn-val i').forEach((icon) => {
-            icon.className = `ph ph-${active ? 'pause' : 'play'}`;
+            icon.className = `ph-fill ph-${active ? 'pause' : 'play'}`;
         });
     },
 
@@ -194,7 +199,7 @@ export const playbackMethods = {
             if (npCover) {
                 const effectiveNpArt = getDisplayMediaArt(data);
                 if (effectiveNpArt && effectiveNpArt.length > 0) {
-                    if (npCover.tagName === 'IMG') {
+                    if (npCover instanceof HTMLImageElement) {
                         npCover.src = effectiveNpArt;
                         npCover.className = 'ic-np-cover';
                     } else {
@@ -206,7 +211,7 @@ export const playbackMethods = {
                         parent.replaceChild(img, npCover);
                     }
                 } else {
-                    if (npCover.tagName === 'IMG') {
+                    if (npCover instanceof HTMLImageElement) {
                         npCover.src = APP_LOGO_ART;
                         npCover.className = 'ic-np-cover app-logo-art';
                     } else {

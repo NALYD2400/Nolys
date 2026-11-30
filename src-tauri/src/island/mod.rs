@@ -8,7 +8,9 @@ pub mod layout;
 use std::sync::{atomic::Ordering, Mutex};
 use std::time::{Duration, Instant};
 
-use tauri::{AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{
+    AppHandle, Emitter, LogicalSize, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+};
 
 use crate::events;
 use crate::platform::{process, window as win};
@@ -24,11 +26,24 @@ pub fn window(app: &AppHandle) -> Option<WebviewWindow> {
 /// `legacy_settings` : script optionnel qui réinjecte les réglages de la version Electron.
 pub fn create(app: &AppHandle, legacy_settings: Option<String>) -> tauri::Result<WebviewWindow> {
     let layout = app.state::<AppState>().layout.lock().clone();
-    let mut viewport = layout::window_viewport(&layout, layout::target_monitor(app, &layout.display_id)
-        .as_ref().map(layout::work_area).unwrap_or(layout::WorkArea { x: layout.x, y: layout.y, width: BASE_WIDTH * layout.scale, height: BASE_HEIGHT * layout.scale }));
-    viewport.monitor_scale = layout::target_monitor(app, &layout.display_id).map(|m| m.scale_factor()).unwrap_or(1.0);
+    let mut viewport = layout::window_viewport(
+        &layout,
+        layout::target_monitor(app, &layout.display_id)
+            .as_ref()
+            .map(layout::work_area)
+            .unwrap_or(layout::WorkArea {
+                x: layout.x,
+                y: layout.y,
+                width: BASE_WIDTH * layout.scale,
+                height: BASE_HEIGHT * layout.scale,
+            }),
+    );
+    viewport.monitor_scale = layout::target_monitor(app, &layout.display_id)
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
     *app.state::<AppState>().window_viewport.lock() = Some(viewport);
-    let mut builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("island/index.html".into()));
+    let mut builder =
+        WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("island/index.html".into()));
     if cfg!(debug_assertions) && std::env::var_os("NOLYS_DEV_DATA_DIR").is_some() {
         builder = builder.data_directory(app.state::<AppState>().data_dir.join("webview"));
         builder = builder.initialization_script(r#"
@@ -43,7 +58,10 @@ pub fn create(app: &AppHandle, legacy_settings: Option<String>) -> tauri::Result
     }
     // Réglages de l'interface, lus avant le premier script de la page (src/shared/settings-store.js).
     builder = builder.initialization_script(app.state::<crate::ui_settings::Store>().init_script());
-    builder = builder.initialization_script(format!("window.__NOLYS_VIEWPORT__={};", serde_json::to_string(&viewport).unwrap()));
+    builder = builder.initialization_script(format!(
+        "window.__NOLYS_VIEWPORT__={};",
+        serde_json::to_string(&viewport).unwrap()
+    ));
     if let Some(script) = legacy_settings {
         builder = builder.initialization_script(script);
     }
@@ -51,7 +69,11 @@ pub fn create(app: &AppHandle, legacy_settings: Option<String>) -> tauri::Result
     // Wry autorise déjà la lecture audio par défaut ; remplacer ses arguments sur
     // cette fenêtre seule empêche les autres WebViews de partager leur profil.
     let window = builder
-        .title(if crate::isolated_dev() { "Nolys · Fichiers (dev)" } else { "Nolys" })
+        .title(if crate::isolated_dev() {
+            "Nolys · Fichiers (dev)"
+        } else {
+            "Nolys"
+        })
         .inner_size(viewport.width, viewport.height)
         .position(viewport.x, viewport.y)
         .decorations(false)
@@ -64,7 +86,9 @@ pub fn create(app: &AppHandle, legacy_settings: Option<String>) -> tauri::Result
         .on_page_load(|window, payload| {
             if matches!(payload.event(), tauri::webview::PageLoadEvent::Finished) {
                 if let Err(error) = crate::files::drag::install(window.app_handle()) {
-                    crate::logger::log(&format!("[Files] Drop target initialization failed: {error}"));
+                    crate::logger::log(&format!(
+                        "[Files] Drop target initialization failed: {error}"
+                    ));
                 }
             }
         })
@@ -106,16 +130,35 @@ fn apply_layout_inner(app: &AppHandle, notify: bool) {
     };
     let bounds = *state.expanded_bounds.lock();
     let layout = if !state.layout_edit_mode.load(Ordering::SeqCst) {
-        bounds.and_then(|rect| layout::target_monitor(app, &layout.display_id).map(|monitor| layout::expanded_placement(&layout, layout::work_area(&monitor), rect))).unwrap_or(layout)
-    } else { layout::editing_viewport(&layout) };
-    let area = layout::target_monitor(app, &layout.display_id).as_ref().map(layout::work_area)
-        .unwrap_or(layout::WorkArea { x: layout.x, y: layout.y, width: BASE_WIDTH * layout.scale, height: BASE_HEIGHT * layout.scale });
+        bounds
+            .and_then(|rect| {
+                layout::target_monitor(app, &layout.display_id).map(|monitor| {
+                    layout::expanded_placement(&layout, layout::work_area(&monitor), rect)
+                })
+            })
+            .unwrap_or(layout)
+    } else {
+        layout::editing_viewport(&layout)
+    };
+    let area = layout::target_monitor(app, &layout.display_id)
+        .as_ref()
+        .map(layout::work_area)
+        .unwrap_or(layout::WorkArea {
+            x: layout.x,
+            y: layout.y,
+            width: BASE_WIDTH * layout.scale,
+            height: BASE_HEIGHT * layout.scale,
+        });
     let mut viewport = layout::window_viewport(&layout, area);
-    viewport.monitor_scale = layout::target_monitor(app, &layout.display_id).map(|m| m.scale_factor()).unwrap_or(1.0);
+    viewport.monitor_scale = layout::target_monitor(app, &layout.display_id)
+        .map(|m| m.scale_factor())
+        .unwrap_or(1.0);
     *state.window_viewport.lock() = Some(viewport);
     if let Some(window) = window(app) {
         state.suppress_move_sync.store(true, Ordering::SeqCst);
-        let monitor_scale = layout::target_monitor(app, &layout.display_id).map(|m| m.scale_factor()).unwrap_or(1.0);
+        let monitor_scale = layout::target_monitor(app, &layout.display_id)
+            .map(|m| m.scale_factor())
+            .unwrap_or(1.0);
         let mut zoom = state.window_zoom.lock();
         // Un seul zoom natif pour toute la session : WebView2 applique son zoom
         // avant les événements JS, ce qui dessinait une image décalée à l'entrée/sortie.
@@ -142,7 +185,9 @@ fn apply_layout_inner(app: &AppHandle, notify: bool) {
     }
     sync_native_state(app);
     let _ = app.emit("island-viewport-changed", viewport);
-    if notify { broadcast_layout(app); }
+    if notify {
+        broadcast_layout(app);
+    }
 }
 
 /// Change et enregistre la configuration, puis l'applique.
@@ -156,11 +201,16 @@ pub fn update_layout(app: &AppHandle, next: Layout) {
 
 fn on_moved(app: &AppHandle) {
     let state = app.state::<AppState>();
-    if state.suppress_move_sync.load(Ordering::SeqCst) || state.layout_edit_mode.load(Ordering::SeqCst) || state.expanded_bounds.lock().is_some() {
+    if state.suppress_move_sync.load(Ordering::SeqCst)
+        || state.layout_edit_mode.load(Ordering::SeqCst)
+        || state.expanded_bounds.lock().is_some()
+    {
         return;
     }
     let Some(window) = window(app) else { return };
-    let Ok(position) = window.outer_position() else { return };
+    let Ok(position) = window.outer_position() else {
+        return;
+    };
     let current = state.layout.lock().clone();
     // L'écran sous la fenêtre devient l'écran cible (déplacement d'un écran à l'autre).
     let monitor = window.current_monitor().ok().flatten();
@@ -171,7 +221,10 @@ fn on_moved(app: &AppHandle) {
     let moved = Layout {
         x: position.x as f64 / scale + viewport.map(|v| v.offset_x * v.scale).unwrap_or(0.0),
         y: position.y as f64 / scale + viewport.map(|v| v.offset_y * v.scale).unwrap_or(0.0),
-        display_id: monitor.as_ref().map(layout::monitor_id).unwrap_or(current.display_id.clone()),
+        display_id: monitor
+            .as_ref()
+            .map(layout::monitor_id)
+            .unwrap_or(current.display_id.clone()),
         ..current
     };
     let clamped = layout::clamp(app, &moved);
@@ -201,7 +254,13 @@ fn schedule_center_snap(app: &AppHandle) {
         let centered = layout::centered_on(&handle, &current);
         let distance = (centered.x - current.x).abs();
         if distance > 0.5 && distance <= CENTER_SNAP_DISTANCE {
-            update_layout(&handle, Layout { x: centered.x, ..current });
+            update_layout(
+                &handle,
+                Layout {
+                    x: centered.x,
+                    ..current
+                },
+            );
         }
     });
 }
@@ -227,9 +286,13 @@ pub fn set_click_through(app: &AppHandle, ignore: bool) {
 /// appel Tauri qui modifie l'état de la fenêtre (premier plan, taille…).
 fn sync_native_state(app: &AppHandle) {
     let state = app.state::<AppState>();
-    let Some(hwnd) = window(app).and_then(|w| w.hwnd().ok()) else { return };
+    let Some(hwnd) = window(app).and_then(|w| w.hwnd().ok()) else {
+        return;
+    };
     win::set_click_through(hwnd, state.click_through.load(Ordering::SeqCst));
-    if state.hidden_by_user.load(Ordering::SeqCst) || state.hidden_by_fullscreen.load(Ordering::SeqCst) {
+    if state.hidden_by_user.load(Ordering::SeqCst)
+        || state.hidden_by_fullscreen.load(Ordering::SeqCst)
+    {
         win::hide(hwnd);
     }
     notify_visibility(app);
@@ -239,9 +302,16 @@ fn sync_native_state(app: &AppHandle) {
 /// Win32 : WebView2 ne le sait pas et continuait d'animer (halo, titre, visualiseur) une page
 /// que personne ne voit. L'Island met alors ses animations en pause et les reprend au retour.
 fn notify_visibility(app: &AppHandle) {
-    let Some(hwnd) = window(app).and_then(|w| w.hwnd().ok()) else { return };
+    let Some(hwnd) = window(app).and_then(|w| w.hwnd().ok()) else {
+        return;
+    };
     let visible = win::is_visible(hwnd);
-    if app.state::<AppState>().window_visible.swap(visible, Ordering::SeqCst) != visible {
+    if app
+        .state::<AppState>()
+        .window_visible
+        .swap(visible, Ordering::SeqCst)
+        != visible
+    {
         let _ = app.emit(events::ISLAND_VISIBILITY_CHANGED, visible);
     }
 }
@@ -260,7 +330,8 @@ pub fn enforce_topmost(app: &AppHandle, reason: &str) {
         win::restore(hwnd);
         changed = true;
     }
-    let hidden_on_purpose = state.hidden_by_user.load(Ordering::SeqCst) || state.hidden_by_fullscreen.load(Ordering::SeqCst);
+    let hidden_on_purpose = state.hidden_by_user.load(Ordering::SeqCst)
+        || state.hidden_by_fullscreen.load(Ordering::SeqCst);
     if !win::is_visible(hwnd) && !hidden_on_purpose {
         win::show_inactive(hwnd);
         changed = true;
@@ -307,11 +378,12 @@ pub fn start_watchdog(app: AppHandle) {
                 // l'Island sans lui retirer son style WS_EX_TOPMOST.
                 if let Some(window) = window(&app) {
                     if let Ok(hwnd) = window.hwnd() {
-                        if process::foreground_window().is_some_and(|front| {
+                        if process::foreground_window_state().is_some_and(|front| {
                             front.pid != std::process::id()
                                 && front.is_fullscreen
                                 && front.monitor == win::monitor_of(hwnd)
-                        }) && win::foreground_is_above(hwnd) {
+                        }) && win::foreground_is_above(hwnd)
+                        {
                             win::raise_topmost(hwnd);
                         }
                     }
@@ -329,14 +401,28 @@ fn update_fullscreen_autohide(app: &AppHandle) {
 
     let should_hide = state.hide_in_fullscreen.load(Ordering::SeqCst)
         && !state.layout_edit_mode.load(Ordering::SeqCst)
-        && process::foreground_window().is_some_and(|front| {
-            let is_desktop = matches!(front.class_name.as_str(), "Progman" | "WorkerW" | "Shell_TrayWnd");
-            front.is_fullscreen && !is_desktop && front.pid != std::process::id() && front.monitor == win::monitor_of(hwnd)
+        && process::foreground_window_state().is_some_and(|front| {
+            let is_desktop = matches!(
+                front.class_name.as_str(),
+                "Progman" | "WorkerW" | "Shell_TrayWnd"
+            );
+            front.is_fullscreen
+                && !is_desktop
+                && front.pid != std::process::id()
+                && front.monitor == win::monitor_of(hwnd)
         });
-    if state.hidden_by_fullscreen.swap(should_hide, Ordering::SeqCst) == should_hide {
+    if state
+        .hidden_by_fullscreen
+        .swap(should_hide, Ordering::SeqCst)
+        == should_hide
+    {
         return;
     }
-    crate::logger::log(if should_hide { "[Fullscreen] Island masquée (application plein écran)" } else { "[Fullscreen] Island réaffichée" });
+    crate::logger::log(if should_hide {
+        "[Fullscreen] Island masquée (application plein écran)"
+    } else {
+        "[Fullscreen] Island réaffichée"
+    });
     if should_hide {
         win::hide(hwnd);
     } else if !state.hidden_by_user.load(Ordering::SeqCst) {
@@ -347,7 +433,9 @@ fn update_fullscreen_autohide(app: &AppHandle) {
 }
 
 pub fn set_fullscreen_autohide(app: &AppHandle, enabled: bool) {
-    app.state::<AppState>().hide_in_fullscreen.store(enabled, Ordering::SeqCst);
+    app.state::<AppState>()
+        .hide_in_fullscreen
+        .store(enabled, Ordering::SeqCst);
     update_fullscreen_autohide(app);
 }
 
@@ -404,9 +492,13 @@ pub fn open_settings(app: &AppHandle, toggle: bool) {
 
 pub fn set_layout_edit_mode(app: &AppHandle, enabled: bool) {
     let state = app.state::<AppState>();
-    if !enabled { drag::end(app); }
+    if !enabled {
+        drag::end(app);
+    }
     state.layout_edit_mode.store(enabled, Ordering::SeqCst);
-    if enabled { *state.expanded_bounds.lock() = None; }
+    if enabled {
+        *state.expanded_bounds.lock() = None;
+    }
     state.click_through.store(!enabled, Ordering::SeqCst);
     if let Some(window) = window(app) {
         if enabled {
@@ -429,14 +521,19 @@ fn hold_move_sync(app: &AppHandle, millis: u64) {
     let deadline = Instant::now() + Duration::from_millis(millis);
     let mut until = UNTIL.lock().unwrap();
     *until = Some(until.map_or(deadline, |previous| previous.max(deadline)));
-    app.state::<AppState>().suppress_move_sync.store(true, Ordering::SeqCst);
+    app.state::<AppState>()
+        .suppress_move_sync
+        .store(true, Ordering::SeqCst);
     drop(until);
     let handle = app.clone();
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(Duration::from_millis(millis)).await;
         let mut until = UNTIL.lock().unwrap();
         if until.is_some_and(|deadline| Instant::now() >= deadline) {
-            handle.state::<AppState>().suppress_move_sync.store(false, Ordering::SeqCst);
+            handle
+                .state::<AppState>()
+                .suppress_move_sync
+                .store(false, Ordering::SeqCst);
             *until = None;
         }
     });

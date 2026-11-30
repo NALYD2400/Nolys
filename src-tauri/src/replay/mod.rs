@@ -6,11 +6,11 @@ mod config;
 mod engine;
 mod export;
 mod history;
-mod recovery;
-mod preflight;
 mod mp4;
 mod plan;
+mod preflight;
 mod process;
+mod recovery;
 mod recycle;
 mod rename;
 mod ring;
@@ -151,9 +151,7 @@ impl Store {
         let engine = process::resolve(&config.engine_path, &resources).ok();
         let (clips, history_valid) = match std::fs::read(root.join("replay-clips.json")) {
             Ok(b) => match serde_json::from_slice::<Vec<Clip>>(&b) {
-                Ok(clips) => {
-                    (clips, true)
-                }
+                Ok(clips) => (clips, true),
                 Err(_) => (vec![], false),
             },
             Err(e) => (vec![], e.kind() == std::io::ErrorKind::NotFound),
@@ -338,9 +336,20 @@ impl Store {
     pub fn recovery(&self) -> PathBuf {
         self.shared.root.join("replay-recovery")
     }
-    pub fn delete_clip(&self, id: &str, recycle: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+    pub fn delete_clip(
+        &self,
+        id: &str,
+        recycle: impl FnOnce(&Path) -> Result<(), String>,
+    ) -> Result<(), String> {
         let _operation = self.clip_mutation.lock();
-        let clip = self.shared.state.lock().clips.iter().find(|c| c.id == id).cloned()
+        let clip = self
+            .shared
+            .state
+            .lock()
+            .clips
+            .iter()
+            .find(|c| c.id == id)
+            .cloned()
             .ok_or("Ce clip n’est plus dans la liste.")?;
         if clip.path.try_exists().map_err(|e| e.to_string())? {
             recycle(&clip.path)?;
@@ -358,26 +367,45 @@ impl Store {
     }
     pub fn rename_clip(&self, id: &str, name: &str) -> Result<(), String> {
         let _operation = self.clip_mutation.lock();
-        if !self.shared.history_valid.load(Ordering::Acquire) { return Err("L’historique des clips doit être récupéré avant de les renommer.".into()); }
+        if !self.shared.history_valid.load(Ordering::Acquire) {
+            return Err("L’historique des clips doit être récupéré avant de les renommer.".into());
+        }
         let mut state = self.shared.state.lock();
-        let index = state.clips.iter().position(|clip| clip.id == id).ok_or("Ce clip n’est plus dans la liste.")?;
+        let index = state
+            .clips
+            .iter()
+            .position(|clip| clip.id == id)
+            .ok_or("Ce clip n’est plus dans la liste.")?;
         let source = state.clips[index].path.clone();
-        if !source.is_file() { return Err("Cette vidéo n’est plus dans son dossier d’origine.".into()); }
+        if !source.is_file() {
+            return Err("Cette vidéo n’est plus dans son dossier d’origine.".into());
+        }
         let destination = rename::destination(&source, name)?;
-        if source == destination { return Ok(()); }
+        if source == destination {
+            return Ok(());
+        }
         rename::move_file(&source, &destination)?;
         let mut clips = state.clips.clone();
-        clips[index].name = destination.file_name().unwrap().to_string_lossy().into_owned();
+        clips[index].name = destination
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
         clips[index].path = destination.clone();
         if let Err(error) = write_json(&self.shared.root.join("replay-clips.json"), &clips) {
             if rename::move_file(&destination, &source).is_err() {
                 state.clips = clips;
                 state.clips_revision += 1;
-                state.error = Some("Le fichier a été renommé, mais son historique n’a pas pu être enregistré.".into());
+                state.error = Some(
+                    "Le fichier a été renommé, mais son historique n’a pas pu être enregistré."
+                        .into(),
+                );
             }
             return Err(format!("Le renommage n’a pas pu être enregistré : {error}"));
         }
-        state.clips = clips; state.clips_revision += 1; state.notice = None;
+        state.clips = clips;
+        state.clips_revision += 1;
+        state.notice = None;
         Ok(())
     }
 }
@@ -408,20 +436,33 @@ mod clip_tests {
     #[test]
     fn failed_update_reopens_configuration_without_starting_a_capture() {
         let root = tempfile::tempdir().unwrap();
-        let store = Store::new(root.path().into(), root.path().join("Videos"), PathBuf::new());
+        let store = Store::new(
+            root.path().into(),
+            root.path().join("Videos"),
+            PathBuf::new(),
+        );
         let config = store.snapshot().config;
-        store.shutdown(); assert!(store.configure(config.clone()).is_err());
+        store.shutdown();
+        assert!(store.configure(config.clone()).is_err());
         store.resume_after_update_failure();
         assert_eq!(store.configure(config).unwrap().phase, "idle");
-        assert!(store.worker.lock().is_none()); assert!(!store.snapshot().recording);
+        assert!(store.worker.lock().is_none());
+        assert!(!store.snapshot().recording);
     }
     fn fixture(root: &Path) -> Store {
         let store = Store::new(root.to_owned(), root.join("Videos"), PathBuf::new());
         for id in ["one", "two"] {
             let path = root.join(format!("Nolys-Replay-{id}.mp4"));
             std::fs::write(&path, b"owned test clip").unwrap();
-            store.shared.add_clip(Clip { id: id.into(), name: path.file_name().unwrap().to_string_lossy().into(), path,
-                kind: "replay".into(), created_at: 0, seconds: 5.0, bytes: 15 });
+            store.shared.add_clip(Clip {
+                id: id.into(),
+                name: path.file_name().unwrap().to_string_lossy().into(),
+                path,
+                kind: "replay".into(),
+                created_at: 0,
+                seconds: 5.0,
+                bytes: 15,
+            });
         }
         store
     }
@@ -446,27 +487,67 @@ mod clip_tests {
     }
     #[test]
     fn renaming_preserves_bytes_id_and_history_after_restart() {
-        let root = tempfile::tempdir().unwrap(); let store = fixture(root.path());
-        let before = store.snapshot().clips.iter().find(|c| c.id == "one").unwrap().clone();
-        store.rename_clip("one", "Mon meilleur moment été.mp4").unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let store = fixture(root.path());
+        let before = store
+            .snapshot()
+            .clips
+            .iter()
+            .find(|c| c.id == "one")
+            .unwrap()
+            .clone();
+        store
+            .rename_clip("one", "Mon meilleur moment été.mp4")
+            .unwrap();
         let path = store.clip_path("one").unwrap();
         assert_eq!(path.file_name().unwrap(), "Mon meilleur moment été.mp4");
         assert_eq!(std::fs::read(&path).unwrap(), b"owned test clip");
-        assert!(!before.path.exists()); assert!(store.clip_path("two").is_ok());
-        let restored = Store::new(root.path().to_owned(), root.path().join("Videos"), PathBuf::new());
-        let clip = restored.snapshot().clips.into_iter().find(|c| c.id == "one").unwrap();
-        assert_eq!(clip.path, path); assert_eq!(clip.seconds, before.seconds); assert_eq!(clip.created_at, before.created_at);
+        assert!(!before.path.exists());
+        assert!(store.clip_path("two").is_ok());
+        let restored = Store::new(
+            root.path().to_owned(),
+            root.path().join("Videos"),
+            PathBuf::new(),
+        );
+        let clip = restored
+            .snapshot()
+            .clips
+            .into_iter()
+            .find(|c| c.id == "one")
+            .unwrap();
+        assert_eq!(clip.path, path);
+        assert_eq!(clip.seconds, before.seconds);
+        assert_eq!(clip.created_at, before.created_at);
     }
     #[test]
     fn renaming_rejects_invalid_names_and_never_replaces_a_file() {
-        let root = tempfile::tempdir().unwrap(); let store = fixture(root.path());
+        let root = tempfile::tempdir().unwrap();
+        let store = fixture(root.path());
         let original = store.clip_path("one").unwrap();
-        for name in ["", " ", "..", "../escape", "a/b", "a\\b", "a:b", "CON", "nul.mp4", "LPT1.foo", "COM¹", "name.", "a\0b"] {
-            assert!(store.rename_clip("one", name).is_err(), "accepted invalid name: {name}");
+        for name in [
+            "",
+            " ",
+            "..",
+            "../escape",
+            "a/b",
+            "a\\b",
+            "a:b",
+            "CON",
+            "nul.mp4",
+            "LPT1.foo",
+            "COM¹",
+            "name.",
+            "a\0b",
+        ] {
+            assert!(
+                store.rename_clip("one", name).is_err(),
+                "accepted invalid name: {name}"
+            );
         }
         assert!(store.rename_clip("one", &"x".repeat(121)).is_err());
         assert!(store.rename_clip("missing", "New name").is_err());
-        let collision = root.path().join("Existing.mp4"); std::fs::write(&collision, b"keep existing").unwrap();
+        let collision = root.path().join("Existing.mp4");
+        std::fs::write(&collision, b"keep existing").unwrap();
         assert!(store.rename_clip("one", "Existing").is_err());
         assert_eq!(std::fs::read(&collision).unwrap(), b"keep existing");
         assert_eq!(store.clip_path("one").unwrap(), original);
@@ -474,7 +555,8 @@ mod clip_tests {
     }
     #[test]
     fn renaming_rolls_back_if_history_cannot_be_saved() {
-        let root = tempfile::tempdir().unwrap(); let store = fixture(root.path());
+        let root = tempfile::tempdir().unwrap();
+        let store = fixture(root.path());
         let original = store.clip_path("one").unwrap();
         let history = root.path().join("replay-clips.json");
         std::fs::rename(&history, root.path().join("owned-history-backup.json")).unwrap();
@@ -486,21 +568,37 @@ mod clip_tests {
     }
     #[test]
     fn failed_recycling_keeps_the_clip_and_history() {
-        let root = tempfile::tempdir().unwrap(); let store = fixture(root.path());
+        let root = tempfile::tempdir().unwrap();
+        let store = fixture(root.path());
         assert!(store.delete_clip("one", |_| Err("locked".into())).is_err());
         assert!(store.clip_path("one").is_ok());
-        let history: Vec<Clip> = serde_json::from_slice(&std::fs::read(root.path().join("replay-clips.json")).unwrap()).unwrap();
+        let history: Vec<Clip> =
+            serde_json::from_slice(&std::fs::read(root.path().join("replay-clips.json")).unwrap())
+                .unwrap();
         assert_eq!(history.len(), 2);
-        assert!(store.delete_clip("unknown", |_| panic!("must not recycle unknown IDs")).is_err());
+        assert!(store
+            .delete_clip("unknown", |_| panic!("must not recycle unknown IDs"))
+            .is_err());
     }
     #[test]
     fn successful_recycling_updates_history_without_touching_other_clips() {
-        let root = tempfile::tempdir().unwrap(); let store = fixture(root.path());
+        let root = tempfile::tempdir().unwrap();
+        let store = fixture(root.path());
         let recovered = root.path().join("recoverable-test-copy.mp4");
-        store.delete_clip("one", |path| std::fs::rename(path, &recovered).map_err(|e| e.to_string())).unwrap();
-        assert!(store.clip_path("one").is_err()); assert!(store.clip_path("two").is_ok());
+        store
+            .delete_clip("one", |path| {
+                std::fs::rename(path, &recovered).map_err(|e| e.to_string())
+            })
+            .unwrap();
+        assert!(store.clip_path("one").is_err());
+        assert!(store.clip_path("two").is_ok());
         assert_eq!(std::fs::read(&recovered).unwrap(), b"owned test clip");
-        let restored = Store::new(root.path().to_owned(), root.path().join("Videos"), PathBuf::new());
-        assert_eq!(restored.snapshot().clips.len(), 1); assert_eq!(restored.snapshot().clips[0].id, "two");
+        let restored = Store::new(
+            root.path().to_owned(),
+            root.path().join("Videos"),
+            PathBuf::new(),
+        );
+        assert_eq!(restored.snapshot().clips.len(), 1);
+        assert_eq!(restored.snapshot().clips[0].id, "two");
     }
 }

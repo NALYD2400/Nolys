@@ -35,7 +35,7 @@ function copy(state, patch) {
 }
 
 /**
- * @returns {{ effect: 'apply' | 'defer' | 'refuse' | 'noop', next: object, reason?: string }}
+ * @returns {{ effect: 'apply' | 'defer' | 'refuse' | 'noop', next: ReturnType<typeof capsuleSnapshot>, reason?: string }}
  */
 export function decide(state, intent) {
     const current = capsuleSnapshot(state);

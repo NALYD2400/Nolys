@@ -1,16 +1,17 @@
 //! Contrôles média système (SMTC : `GlobalSystemMediaTransportControlsSessionManager`).
 
-use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base64::Engine;
 use parking_lot::Mutex;
+use windows::Foundation::TypedEventHandler;
 use windows::Media::Control::{
     GlobalSystemMediaTransportControlsSession as Session,
     GlobalSystemMediaTransportControlsSessionManager as SessionManager,
     GlobalSystemMediaTransportControlsSessionPlaybackStatus as PlaybackStatus,
 };
-use windows::Foundation::TypedEventHandler;
 use windows::Storage::Streams::DataReader;
 
 use super::com;
@@ -35,39 +36,62 @@ struct ManagerState {
 }
 
 struct CoverCache {
+    app_id: String,
     title: String,
     artist: String,
     cover: String,
 }
 
-static MANAGER: Mutex<ManagerState> =
-    Mutex::new(ManagerState { manager: None, last_attempt: None, failures: 0, last_error: String::new() });
-static COVER: Mutex<CoverCache> = Mutex::new(CoverCache { title: String::new(), artist: String::new(), cover: String::new() });
+static MANAGER: Mutex<ManagerState> = Mutex::new(ManagerState {
+    manager: None,
+    last_attempt: None,
+    failures: 0,
+    last_error: String::new(),
+});
+static COVER: Mutex<CoverCache> = Mutex::new(CoverCache {
+    app_id: String::new(),
+    title: String::new(),
+    artist: String::new(),
+    cover: String::new(),
+});
 
 /// Récupère (ou crée) le gestionnaire SMTC ; nouvelle tentative au plus toutes les 5 s.
 fn manager(force_retry: bool) -> Option<SessionManager> {
     com::ensure_mta();
-    let mut state = MANAGER.lock();
-    if let Some(manager) = &state.manager {
-        return Some(manager.clone());
-    }
-    if !force_retry && state.last_attempt.is_some_and(|at| at.elapsed() < Duration::from_secs(5)) {
-        return None;
-    }
-    state.last_attempt = Some(Instant::now());
-    match SessionManager::RequestAsync().and_then(|op| op.join()) {
-        Ok(manager) => {
-            state.last_error.clear();
-            state.manager = Some(manager.clone());
-            Some(manager)
-        }
-        Err(error) => {
-            state.failures += 1;
-            state.last_error = error.message().to_string();
-            crate::logger::log(&format!("[Core stderr] Failed to initialize SMTC: {}", state.last_error));
+    let mgr = {
+        let mut state = MANAGER.lock();
+        if let Some(manager) = &state.manager {
+            Some(manager.clone())
+        } else if !force_retry
+            && state
+                .last_attempt
+                .is_some_and(|at| at.elapsed() < Duration::from_secs(5))
+        {
             None
+        } else {
+            state.last_attempt = Some(Instant::now());
+            match SessionManager::RequestAsync().and_then(|op| op.join()) {
+                Ok(manager) => {
+                    state.last_error.clear();
+                    state.manager = Some(manager.clone());
+                    Some(manager)
+                }
+                Err(error) => {
+                    state.failures += 1;
+                    state.last_error = error.message().to_string();
+                    crate::logger::log(&format!(
+                        "[Core stderr] Failed to initialize SMTC: {}",
+                        state.last_error
+                    ));
+                    None
+                }
+            }
         }
+    };
+    if let Some(ref manager) = mgr {
+        maybe_attach_watch(manager);
     }
+    mgr
 }
 
 pub fn init() {
@@ -76,29 +100,56 @@ pub fn init() {
 
 type Notify = Arc<dyn Fn() + Send + Sync>;
 
+static WATCH_NOTIFY: OnceLock<Notify> = OnceLock::new();
+static WATCH_ATTACHED: AtomicBool = AtomicBool::new(false);
+
 /// Abonnements aux sessions ouvertes : refaits à chaque changement de la liste.
 static SESSION_WATCHES: Mutex<Vec<(Session, i64, i64)>> = Mutex::new(Vec::new());
+
+fn maybe_attach_watch(manager: &SessionManager) {
+    let Some(notify) = WATCH_NOTIFY.get() else {
+        return;
+    };
+    if WATCH_ATTACHED
+        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return;
+    }
+    let on_current = notify.clone();
+    let current_ok = manager
+        .CurrentSessionChanged(&TypedEventHandler::new(move |_, _| {
+            on_current();
+            Ok(())
+        }))
+        .is_ok();
+    let on_sessions = notify.clone();
+    let sessions_ok = manager
+        .SessionsChanged(&TypedEventHandler::new(
+            move |sender: windows::core::Ref<SessionManager>, _| {
+                if let Some(manager) = sender.as_ref() {
+                    watch_sessions(manager, &on_sessions);
+                }
+                on_sessions();
+                Ok(())
+            },
+        ))
+        .is_ok();
+    if !current_ok || !sessions_ok {
+        WATCH_ATTACHED.store(false, Ordering::Release);
+        return;
+    }
+    watch_sessions(manager, notify);
+}
 
 /// Prévient `notify` dès qu'un lecteur change de morceau, de pochette ou d'état (lecture,
 /// pause), ou qu'une session apparaît ou disparaît. L'Island relit alors l'état tout de suite
 /// au lieu de l'interroger sans cesse. Les rappels arrivent sur un fil du système.
 pub fn watch(notify: impl Fn() + Send + Sync + 'static) {
-    let Some(manager) = manager(true) else { return };
-    let notify: Notify = Arc::new(notify);
-    let on_current = notify.clone();
-    let _ = manager.CurrentSessionChanged(&TypedEventHandler::new(move |_, _| {
-        on_current();
-        Ok(())
-    }));
-    let on_sessions = notify.clone();
-    let _ = manager.SessionsChanged(&TypedEventHandler::new(move |sender: windows::core::Ref<SessionManager>, _| {
-        if let Some(manager) = sender.as_ref() {
-            watch_sessions(manager, &on_sessions);
-        }
-        on_sessions();
-        Ok(())
-    }));
-    watch_sessions(&manager, &notify);
+    let _ = WATCH_NOTIFY.get_or_init(|| Arc::new(notify));
+    if let Some(manager) = manager(true) {
+        maybe_attach_watch(&manager);
+    }
 }
 
 fn watch_sessions(manager: &SessionManager, notify: &Notify) {
@@ -107,7 +158,11 @@ fn watch_sessions(manager: &SessionManager, notify: &Notify) {
         let _ = session.RemoveMediaPropertiesChanged(media);
         let _ = session.RemovePlaybackInfoChanged(playback);
     }
-    for session in manager.GetSessions().map(|list| list.into_iter().collect::<Vec<_>>()).unwrap_or_default() {
+    for session in manager
+        .GetSessions()
+        .map(|list| list.into_iter().collect::<Vec<_>>())
+        .unwrap_or_default()
+    {
         let on_media = notify.clone();
         let on_playback = notify.clone();
         let media = session.MediaPropertiesChanged(&TypedEventHandler::new(move |_, _| {
@@ -126,7 +181,11 @@ fn watch_sessions(manager: &SessionManager, notify: &Notify) {
 
 pub fn diagnostics() -> (bool, u32, String) {
     let state = MANAGER.lock();
-    (state.manager.is_some(), state.failures, state.last_error.clone())
+    (
+        state.manager.is_some(),
+        state.failures,
+        state.last_error.clone(),
+    )
 }
 
 fn is_playing(session: &Session) -> bool {
@@ -143,22 +202,38 @@ fn pick_session(manager: &SessionManager) -> Option<Session> {
     if current.as_ref().is_some_and(is_playing) {
         return current;
     }
-    let sessions: Vec<Session> = manager.GetSessions().map(|list| list.into_iter().collect()).unwrap_or_default();
-    sessions.iter().find(|s| is_playing(s)).cloned().or(current).or_else(|| sessions.into_iter().next())
+    let sessions: Vec<Session> = manager
+        .GetSessions()
+        .map(|list| list.into_iter().collect())
+        .unwrap_or_default();
+    sessions
+        .iter()
+        .find(|s| is_playing(s))
+        .cloned()
+        .or(current)
+        .or_else(|| sessions.into_iter().next())
 }
 
-fn read_thumbnail(props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties) -> String {
+const MAX_THUMBNAIL_BYTES: u64 = 16 * 1024 * 1024;
+
+fn read_thumbnail(
+    props: &windows::Media::Control::GlobalSystemMediaTransportControlsSessionMediaProperties,
+) -> String {
     let read = || -> windows::core::Result<String> {
         let stream = props.Thumbnail()?.OpenReadAsync()?.join()?;
-        let size = stream.Size()? as u32;
-        if size == 0 {
+        let raw_size = stream.Size()?;
+        if raw_size == 0 || raw_size > MAX_THUMBNAIL_BYTES {
             return Ok(String::new());
         }
+        let size = raw_size as u32;
         let reader = DataReader::CreateDataReader(&stream.GetInputStreamAt(0)?)?;
         reader.LoadAsync(size)?.join()?;
         let mut bytes = vec![0u8; size as usize];
         reader.ReadBytes(&mut bytes)?;
-        Ok(format!("data:image/png;base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+        Ok(format!(
+            "data:image/png;base64,{}",
+            base64::engine::general_purpose::STANDARD.encode(bytes)
+        ))
     };
     read().unwrap_or_default()
 }
@@ -171,34 +246,60 @@ pub fn poll() -> Option<RawMedia> {
     let props = session.TryGetMediaPropertiesAsync().ok()?.join().ok();
     let playback = session.GetPlaybackInfo().ok();
     let timeline = session.GetTimelineProperties().ok();
-    let playing = playback.as_ref().and_then(|p| p.PlaybackStatus().ok()) == Some(PlaybackStatus::Playing);
+    let playing =
+        playback.as_ref().and_then(|p| p.PlaybackStatus().ok()) == Some(PlaybackStatus::Playing);
 
-    let title = props.as_ref().and_then(|p| p.Title().ok()).map(|s| s.to_string_lossy()).unwrap_or_else(|| "Sans titre".into());
-    let artist = props.as_ref().and_then(|p| p.Artist().ok()).map(|s| s.to_string_lossy()).unwrap_or_else(|| "Artiste inconnu".into());
-    let app_id = session.SourceAppUserModelId().map(|s| s.to_string_lossy()).unwrap_or_default();
+    let title = props
+        .as_ref()
+        .and_then(|p| p.Title().ok())
+        .map(|s| s.to_string_lossy())
+        .unwrap_or_else(|| "Sans titre".into());
+    let artist = props
+        .as_ref()
+        .and_then(|p| p.Artist().ok())
+        .map(|s| s.to_string_lossy())
+        .unwrap_or_else(|| "Artiste inconnu".into());
+    let app_id = session
+        .SourceAppUserModelId()
+        .map(|s| s.to_string_lossy())
+        .unwrap_or_default();
 
-    // La pochette n'est relue que lorsque le morceau change.
+    // La pochette n'est relue que lorsque le morceau ou l'application change.
     let mut cover = String::new();
     if let Some(props) = &props {
         let mut cache = COVER.lock();
-        if cache.title == title && cache.artist == artist {
+        if cache.app_id == app_id && cache.title == title && cache.artist == artist {
             cover = cache.cover.clone();
         } else {
             cover = read_thumbnail(props);
-            *cache = CoverCache { title: title.clone(), artist: artist.clone(), cover: cover.clone() };
+            *cache = CoverCache {
+                app_id: app_id.clone(),
+                title: title.clone(),
+                artist: artist.clone(),
+                cover: cover.clone(),
+            };
         }
     }
 
     // Les durées SMTC sont en unités de 100 ns ; LastUpdatedTime est un DateTime UWP.
     let (mut progress, mut duration) = (0f64, 0f64);
     if let Some(timeline) = &timeline {
-        let position = timeline.Position().map(|t| t.Duration as f64 / 10_000.0).unwrap_or(0.0);
-        duration = timeline.EndTime().map(|t| t.Duration as f64 / 10_000.0).unwrap_or(0.0);
+        let position = timeline
+            .Position()
+            .map(|t| t.Duration as f64 / 10_000.0)
+            .unwrap_or(0.0);
+        duration = timeline
+            .EndTime()
+            .map(|t| t.Duration as f64 / 10_000.0)
+            .unwrap_or(0.0);
         progress = position;
         if playing {
             if let (Ok(updated), Some(playback)) = (timeline.LastUpdatedTime(), &playback) {
                 let elapsed = now_universal_ms() - updated.UniversalTime as f64 / 10_000.0;
-                let rate = playback.PlaybackRate().and_then(|r| r.Value()).unwrap_or(1.0);
+                let rate = playback
+                    .PlaybackRate()
+                    .and_then(|r| r.Value())
+                    .unwrap_or(1.0);
                 if elapsed > 0.0 {
                     progress = position + elapsed * rate;
                 }
@@ -208,8 +309,16 @@ pub fn poll() -> Option<RawMedia> {
     progress = progress.min(duration).max(0.0);
 
     Some(RawMedia {
-        title: if title.is_empty() { "Sans titre".into() } else { title },
-        artist: if artist.is_empty() { "Artiste inconnu".into() } else { artist },
+        title: if title.is_empty() {
+            "Sans titre".into()
+        } else {
+            title
+        },
+        artist: if artist.is_empty() {
+            "Artiste inconnu".into()
+        } else {
+            artist
+        },
         cover,
         app_id,
         is_playing: playing,
@@ -221,7 +330,11 @@ pub fn poll() -> Option<RawMedia> {
 /// Millisecondes depuis l'époque Windows (1601-01-01), comme `DateTime.UniversalTime`.
 fn now_universal_ms() -> f64 {
     const EPOCH_DIFF_MS: f64 = 11_644_473_600_000.0;
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as f64).unwrap_or(0.0) + EPOCH_DIFF_MS
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as f64)
+        .unwrap_or(0.0)
+        + EPOCH_DIFF_MS
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -235,8 +348,12 @@ pub enum Command {
 }
 
 pub fn send(command: Command) -> bool {
-    let Some(manager) = manager(false) else { return false };
-    let Ok(session) = manager.GetCurrentSession() else { return false };
+    let Some(manager) = manager(false) else {
+        return false;
+    };
+    let Some(session) = pick_session(&manager) else {
+        return false;
+    };
     let result = match command {
         Command::Toggle => session.TryTogglePlayPauseAsync(),
         Command::Play => session.TryPlayAsync(),

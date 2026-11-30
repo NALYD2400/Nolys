@@ -13,6 +13,7 @@ export const SHORTCUT_PRESETS = {
     history: { name: 'Historique', icon: 'ph ph-clock-counter-clockwise', cmd: 'liquid:music-history' },
     musicSearch: { name: 'Recherche', icon: 'ph ph-magnifying-glass', cmd: 'liquid:music-search' },
     widgets: { name: 'Widgets', icon: 'ph ph-squares-four', cmd: 'liquid:menu' },
+    network: { name: 'Réseau', icon: 'ph ph-globe-stand', cmd: 'liquid:network' },
     mixer: { name: 'Mixer', icon: 'ph ph-sliders-horizontal', cmd: 'liquid:mixer' },
     islandSettings: { name: 'Réglages', icon: 'ph ph-gear-six', cmd: 'liquid:settings' },
     custom: { name: 'Perso', icon: 'ph ph-sparkle', cmd: '' },
@@ -21,7 +22,7 @@ export const SHORTCUT_PRESETS = {
 /** Groupes affichés dans le menu de choix d'un raccourci. */
 export const SHORTCUT_GROUPS = [
     { label: 'Windows', keys: ['explorer', 'settings', 'taskmgr', 'calc', 'terminal', 'notepad', 'paint', 'snipping'] },
-    { label: 'Island', keys: ['music', 'history', 'musicSearch', 'widgets', 'mixer', 'islandSettings'] },
+    { label: 'Island', keys: ['music', 'history', 'musicSearch', 'widgets', 'network', 'mixer', 'islandSettings'] },
     { label: 'Autre', keys: ['custom'] },
 ];
 

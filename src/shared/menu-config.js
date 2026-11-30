@@ -7,6 +7,7 @@ export const MENU_ACTIONS = [
     { id: 'music', label: 'Lecteur', icon: 'ph-music-notes', flag: 'liquid_music_enabled' },
     { id: 'music-history', label: 'Historique', icon: 'ph-clock-counter-clockwise', flag: 'liquid_music_enabled' },
     { id: 'timer', label: 'Chronomètre et minuteur', shortLabel: 'Chrono', icon: 'ph-timer', flag: 'liquid_island_timer_enabled' },
+    { id: 'network', label: 'Pulse Réseau', shortLabel: 'Réseau', icon: 'ph-globe-stand', flag: 'liquid_island_network_enabled' },
     { id: 'mixer', label: 'Mélangeur', icon: 'ph-sliders-horizontal' },
     { id: 'mic', label: 'Retour micro', shortLabel: 'Micro', icon: 'ph-microphone' },
     { id: 'library', label: 'Bibliothèque', icon: 'ph-vinyl-record' },
@@ -20,7 +21,7 @@ export const SHORTCUT_ICONS = ['ph-arrow-square-out', 'ph-folder', 'ph-globe', '
 const byId = new Map(MENU_ACTIONS.map(action => [action.id, action]));
 const defaults = {
     modules: MENU_ACTIONS.filter(action => !action.contextOnly).map(action => action.id),
-    context: ['files', 'replay', 'control', 'music', 'music-history', 'timer', 'mixer', 'mic', 'library', 'layout', 'settings', 'exit'],
+    context: ['files', 'replay', 'control', 'music', 'music-history', 'timer', 'network', 'mixer', 'mic', 'library', 'layout', 'settings', 'exit'],
 };
 export const MAX_MENU_ITEMS = 40;
 const cleanText = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : '';
@@ -35,7 +36,7 @@ export function cleanShortcutCommand(value) {
 /** Les anciens réglages reçoivent aussi les modules ajoutés au clic droit. */
 export function sanitizeMenus(value) {
     const source = value && typeof value === 'object' ? value : {};
-    const result = { contextVersion: 1, replayVersion: 1, showMedia: source.showMedia !== false };
+    const result = { contextVersion: 1, replayVersion: 1, networkVersion: 1, showMedia: source.showMedia !== false };
     for (const surface of ['modules', 'context']) {
         const entries = Array.isArray(source[surface]) ? source[surface] : defaults[surface].map(id => ({ id }));
         const seen = new Set();
@@ -58,6 +59,9 @@ export function sanitizeMenus(value) {
         if (!seen.has('settings')) result[surface].push({ id: 'settings', enabled: true });
         if (source.replayVersion !== 1 && Array.isArray(source[surface]) && seen.has('files') && !seen.has('replay') && result[surface].length < MAX_MENU_ITEMS) {
             result[surface].splice(result[surface].findIndex(entry => entry.id === 'files') + 1, 0, { id: 'replay', enabled: true });
+        }
+        if (source.networkVersion !== 1 && Array.isArray(source[surface]) && seen.has('timer') && !seen.has('network') && result[surface].length < MAX_MENU_ITEMS) {
+            result[surface].splice(result[surface].findIndex(entry => entry.id === 'timer') + 1, 0, { id: 'network', enabled: true });
         }
     }
     // Une seule migration : garder ensuite l'ordre et les boutons masqués choisis par l'utilisateur.

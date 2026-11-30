@@ -21,19 +21,29 @@ fn toggle_action(action: &str) -> Option<&'static str> {
 
 #[tauri::command]
 pub async fn wifi_control(action: String) -> String {
-    let Some(action) = toggle_action(&action) else { return "error".into() };
+    let Some(action) = toggle_action(&action) else {
+        return "error".into();
+    };
     blocking(move || radios::control(Kind::WiFi, action), "error".into()).await
 }
 
 #[tauri::command]
 pub async fn bluetooth_control(action: String) -> String {
-    let Some(action) = toggle_action(&action) else { return "error".into() };
-    blocking(move || radios::control(Kind::Bluetooth, action), "error".into()).await
+    let Some(action) = toggle_action(&action) else {
+        return "error".into();
+    };
+    blocking(
+        move || radios::control(Kind::Bluetooth, action),
+        "error".into(),
+    )
+    .await
 }
 
 #[tauri::command]
 pub async fn dnd_control(action: String) -> String {
-    let Some(action) = toggle_action(&action) else { return "error".into() };
+    let Some(action) = toggle_action(&action) else {
+        return "error".into();
+    };
     blocking(move || system::dnd_control(action), "error".into()).await
 }
 
@@ -75,7 +85,11 @@ pub async fn get_file_icon(file_path: String) -> String {
     }
     let path = file_path.trim().trim_matches('"').to_string();
     blocking(
-        move || icons::resolve_file(&path).map(|resolved| icons::icon_data_url(&resolved.to_string_lossy())).unwrap_or_default(),
+        move || {
+            icons::resolve_file(&path)
+                .map(|resolved| icons::icon_data_url(&resolved.to_string_lossy()))
+                .unwrap_or_default()
+        },
         String::new(),
     )
     .await
@@ -95,7 +109,11 @@ pub async fn get_desktop_sources() -> Vec<DesktopSource> {
         || {
             process::visible_window_titles()
                 .into_iter()
-                .map(|(hwnd, name)| DesktopSource { id: format!("window:{hwnd}:0"), name, thumbnail: String::new() })
+                .map(|(hwnd, name)| DesktopSource {
+                    id: format!("window:{hwnd}:0"),
+                    name,
+                    thumbnail: String::new(),
+                })
                 .collect()
         },
         Vec::new(),
@@ -150,13 +168,30 @@ fn named_system_exe(raw: &str) -> Option<std::path::PathBuf> {
 
 fn allowed_protocol(raw: &str) -> Option<String> {
     const ALLOWED_PROTOCOLS: [&str; 14] = [
-        "http", "https", "mailto", "ms-settings", "ms-screenclip", "ms-paint", "ms-calculator", "ms-clock",
-        "ms-photos", "ms-windows-store", "spotify", "discord", "steam", "zoommtg",
+        "http",
+        "https",
+        "mailto",
+        "ms-settings",
+        "ms-screenclip",
+        "ms-paint",
+        "ms-calculator",
+        "ms-clock",
+        "ms-photos",
+        "ms-windows-store",
+        "spotify",
+        "discord",
+        "steam",
+        "zoommtg",
     ];
     let (scheme, _) = raw.split_once(':')?;
     let scheme = scheme.to_lowercase();
-    let plausible = scheme.chars().next().is_some_and(|c| c.is_ascii_alphabetic())
-        && scheme.chars().all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c));
+    let plausible = scheme
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic())
+        && scheme
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "+.-".contains(c));
     (plausible && ALLOWED_PROTOCOLS.contains(&scheme.as_str())).then_some(raw.to_string())
 }
 
@@ -164,7 +199,11 @@ fn allowed_protocol(raw: &str) -> Option<String> {
 /// Un fichier n'est accepté que pour une application, un raccourci ou un lien.
 fn existing_user_path(raw: &str) -> Option<std::path::PathBuf> {
     let bytes = raw.as_bytes();
-    if bytes.len() < 3 || !bytes[0].is_ascii_alphabetic() || bytes[1] != b':' || !matches!(bytes[2], b'\\' | b'/') {
+    if bytes.len() < 3
+        || !bytes[0].is_ascii_alphabetic()
+        || bytes[1] != b':'
+        || !matches!(bytes[2], b'\\' | b'/')
+    {
         return None;
     }
     if raw[2..].contains(':') || raw.contains(['*', '?', '"', '<', '>', '|']) {
@@ -179,7 +218,10 @@ fn existing_user_path(raw: &str) -> Option<std::path::PathBuf> {
         return None;
     }
     const OPENABLE: &[&str] = &["exe", "lnk", "url"];
-    let ext = path.extension().and_then(|value| value.to_str())?.to_ascii_lowercase();
+    let ext = path
+        .extension()
+        .and_then(|value| value.to_str())?
+        .to_ascii_lowercase();
     OPENABLE.contains(&ext.as_str()).then(|| path.to_path_buf())
 }
 
@@ -187,7 +229,10 @@ fn existing_user_path(raw: &str) -> Option<std::path::PathBuf> {
 #[tauri::command]
 pub async fn launch_shortcut(command: String) -> bool {
     let Some(target) = resolve_shortcut(&command) else {
-        crate::logger::log(&format!("Rejected unsupported shortcut command: {}", command.trim()));
+        crate::logger::log(&format!(
+            "Rejected unsupported shortcut command: {}",
+            command.trim()
+        ));
         return false;
     };
     match target {
@@ -208,11 +253,17 @@ pub fn get_auto_start(app: AppHandle) -> bool {
 #[tauri::command]
 pub fn set_auto_start(app: AppHandle, enabled: bool) -> bool {
     let launcher = app.autolaunch();
-    let result = if enabled { launcher.enable() } else { launcher.disable() };
+    let result = if enabled {
+        launcher.enable()
+    } else {
+        launcher.disable()
+    };
     if let Err(error) = result {
         crate::logger::log(&format!("Error setting auto-start: {error}"));
     }
-    launcher.is_enabled().unwrap_or(false)
+    let actual = launcher.is_enabled().unwrap_or(false);
+    crate::tray::sync_autostart(actual);
+    actual
 }
 
 #[cfg(test)]
@@ -221,9 +272,17 @@ mod shortcut_tests {
 
     #[test]
     fn named_tools_and_allowed_links_stay_openable() {
-        assert!(matches!(resolve_shortcut("notepad.exe"), Some(ShortcutTarget::SystemExe(_))));
-        assert!(matches!(resolve_shortcut("mspaint.exe"), Some(ShortcutTarget::Protocol(value)) if value == "ms-paint:"));
-        assert!(matches!(resolve_shortcut("https://nolys.example/aide"), Some(ShortcutTarget::Protocol(_))));
+        assert!(matches!(
+            resolve_shortcut("notepad.exe"),
+            Some(ShortcutTarget::SystemExe(_))
+        ));
+        assert!(
+            matches!(resolve_shortcut("mspaint.exe"), Some(ShortcutTarget::Protocol(value)) if value == "ms-paint:")
+        );
+        assert!(matches!(
+            resolve_shortcut("https://nolys.example/aide"),
+            Some(ShortcutTarget::Protocol(_))
+        ));
         assert!(resolve_shortcut("javascript:alert(1)").is_none());
         assert!(resolve_shortcut("cmd.exe /c whoami").is_none());
     }
@@ -238,9 +297,18 @@ mod shortcut_tests {
         std::fs::write(&script, b"@echo off").unwrap();
         std::fs::create_dir(&folder).unwrap();
 
-        assert!(matches!(resolve_shortcut(&app.display().to_string()), Some(ShortcutTarget::ExistingPath(_))));
-        assert!(matches!(resolve_shortcut(&format!("\"{}\"", app.display())), Some(ShortcutTarget::ExistingPath(_))));
-        assert!(matches!(resolve_shortcut(&folder.display().to_string()), Some(ShortcutTarget::ExistingPath(_))));
+        assert!(matches!(
+            resolve_shortcut(&app.display().to_string()),
+            Some(ShortcutTarget::ExistingPath(_))
+        ));
+        assert!(matches!(
+            resolve_shortcut(&format!("\"{}\"", app.display())),
+            Some(ShortcutTarget::ExistingPath(_))
+        ));
+        assert!(matches!(
+            resolve_shortcut(&folder.display().to_string()),
+            Some(ShortcutTarget::ExistingPath(_))
+        ));
         assert!(resolve_shortcut(&format!("\"{}\" /c whoami", app.display())).is_none());
         assert!(resolve_shortcut(&script.display().to_string()).is_none());
         assert!(resolve_shortcut(&format!("{} /c whoami", app.display())).is_none());

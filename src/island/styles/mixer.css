@@ -400,6 +400,12 @@
     transition: transform 0.15s;
 }
 
+.mixer-volume-slider:focus-visible,
+.ic-mixer-slider:focus-visible {
+    outline: 2px solid var(--neon-primary, #d49460);
+    outline-offset: 3px;
+}
+
 .ic-mixer-slider:hover::-webkit-slider-thumb {
     transform: scale(1.2);
 }
@@ -431,7 +437,11 @@
     background: rgba(255,255,255,.04);
 }
 
-.ic-mixer-name { font-size: 10px; color: rgba(255,255,255,.9); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic-mixer-row.muted .ic-mixer-slider-wrapper {
+    opacity: 0.45;
+}
+
+.ic-mixer-name { font-size: 10px; color: rgba(255,255,255,.9); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
 .ic-mixer-empty { font-size: 11px; color: rgba(255,255,255,.8); text-align: center; margin: 8px 0; }
 .ic-mixer-all { align-self: flex-end; font: inherit; font-size: 10.5px; border: 0; border-radius: 6px; padding: 4px 6px; background: rgba(255,255,255,.06); color: rgba(255,255,255,.9); cursor: pointer; }
 .ic-mixer-all:hover { background: rgba(255,255,255,.12); }

@@ -10,9 +10,9 @@ use windows::core::{Interface, GUID, PCWSTR};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
 use windows::Win32::Media::Audio::{
-    eCapture, eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive, EDataFlow, ERole,
-    IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume,
-    MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
+    eCapture, eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive, EDataFlow,
+    ERole, IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator,
+    ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL, STGM_READ};
 
@@ -83,8 +83,16 @@ pub fn master_volume() -> Option<f32> {
 }
 
 pub fn set_master_volume(percent: f32) -> bool {
-    let Some(volume) = default_output().and_then(|device| activate::<IAudioEndpointVolume>(&device)) else { return false };
-    unsafe { volume.SetMasterVolumeLevelScalar((percent / 100.0).clamp(0.0, 1.0), &GUID::zeroed()).is_ok() }
+    let Some(volume) =
+        default_output().and_then(|device| activate::<IAudioEndpointVolume>(&device))
+    else {
+        return false;
+    };
+    unsafe {
+        volume
+            .SetMasterVolumeLevelScalar((percent / 100.0).clamp(0.0, 1.0), &GUID::zeroed())
+            .is_ok()
+    }
 }
 
 // ---------------------------------------------------------------- Crête (visualiseur)
@@ -101,12 +109,17 @@ static METER_THREAD: OnceLock<Mutex<mpsc::Sender<PeakReply>>> = OnceLock::new();
 /// d'être recréés à chaque appel ; ils sont rafraîchis toutes les 2 s pour
 /// suivre un changement de périphérique.
 pub fn peak() -> AudioPeak {
-    let sender = METER_THREAD.get_or_init(|| Mutex::new(spawn_meter_thread())).lock().clone();
+    let sender = METER_THREAD
+        .get_or_init(|| Mutex::new(spawn_meter_thread()))
+        .lock()
+        .clone();
     let (reply, response) = mpsc::channel();
     if sender.send(reply).is_err() {
         return AudioPeak::default();
     }
-    response.recv_timeout(Duration::from_millis(500)).unwrap_or_default()
+    response
+        .recv_timeout(Duration::from_millis(500))
+        .unwrap_or_default()
 }
 
 fn spawn_meter_thread() -> mpsc::Sender<PeakReply> {
@@ -121,16 +134,25 @@ fn spawn_meter_thread() -> mpsc::Sender<PeakReply> {
                 // Retour micro actif : il passe par la même sortie. On additionne alors les
                 // compteurs des autres applications pour que le visualiseur ignore la voix.
                 if super::mic_monitor::is_running() {
-                    if session_meters.as_ref().is_none_or(|(_, at)| at.elapsed() > METER_REFRESH) {
+                    if session_meters
+                        .as_ref()
+                        .is_none_or(|(_, at)| at.elapsed() > METER_REFRESH)
+                    {
                         session_meters = Some((foreign_session_meters(), Instant::now()));
                     }
-                    let value = session_meters.as_ref().map(|(meters, _)| combine_peaks(meters)).unwrap_or_default();
+                    let value = session_meters
+                        .as_ref()
+                        .map(|(meters, _)| combine_peaks(meters))
+                        .unwrap_or_default();
                     let _ = reply.send(value);
                     continue;
                 }
                 session_meters = None;
 
-                if cached.as_ref().is_none_or(|(_, at)| at.elapsed() > METER_REFRESH) {
+                if cached
+                    .as_ref()
+                    .is_none_or(|(_, at)| at.elapsed() > METER_REFRESH)
+                {
                     cached = default_meter().map(|meter| (meter, Instant::now()));
                 }
                 let mut value = cached.as_ref().and_then(|(meter, _)| read_peak(meter));
@@ -148,9 +170,10 @@ fn spawn_meter_thread() -> mpsc::Sender<PeakReply> {
 
 /// Compteur de la sortie par défaut (rôle Console, puis Multimédia).
 fn default_meter() -> Option<IAudioMeterInformation> {
-    [eConsole, eMultimedia]
-        .into_iter()
-        .find_map(|role| default_endpoint(eRender, role).and_then(|device| activate::<IAudioMeterInformation>(&device)))
+    [eConsole, eMultimedia].into_iter().find_map(|role| {
+        default_endpoint(eRender, role)
+            .and_then(|device| activate::<IAudioMeterInformation>(&device))
+    })
 }
 
 /// Compteurs de chaque session audio de la sortie par défaut, sauf celles de Nolys.
@@ -174,12 +197,15 @@ fn foreign_session_meters() -> Vec<IAudioMeterInformation> {
 }
 
 fn combine_peaks(meters: &[IAudioMeterInformation]) -> AudioPeak {
-    meters.iter().filter_map(read_peak).fold(AudioPeak::default(), |acc, p| AudioPeak {
-        peak: acc.peak.max(p.peak),
-        left: acc.left.max(p.left),
-        right: acc.right.max(p.right),
-        channels: acc.channels.max(p.channels),
-    })
+    meters
+        .iter()
+        .filter_map(read_peak)
+        .fold(AudioPeak::default(), |acc, p| AudioPeak {
+            peak: acc.peak.max(p.peak),
+            left: acc.left.max(p.left),
+            right: acc.right.max(p.right),
+            channels: acc.channels.max(p.channels),
+        })
 }
 
 fn read_peak(meter: &IAudioMeterInformation) -> Option<AudioPeak> {
@@ -207,16 +233,29 @@ fn read_peak(meter: &IAudioMeterInformation) -> Option<AudioPeak> {
 // ---------------------------------------------------------------- Sessions par application
 
 /// Parcourt les sessions audio de la sortie par défaut.
-fn for_each_session(role: ERole, mut visit: impl FnMut(&IAudioSessionControl2, &ISimpleAudioVolume) -> bool) {
-    let Some(device) = default_endpoint(eRender, role) else { return };
-    let Some(manager) = activate::<IAudioSessionManager2>(&device) else { return };
+fn for_each_session(
+    role: ERole,
+    mut visit: impl FnMut(&IAudioSessionControl2, &ISimpleAudioVolume) -> bool,
+) {
+    let Some(device) = default_endpoint(eRender, role) else {
+        return;
+    };
+    let Some(manager) = activate::<IAudioSessionManager2>(&device) else {
+        return;
+    };
     unsafe {
-        let Ok(sessions) = manager.GetSessionEnumerator() else { return };
+        let Ok(sessions) = manager.GetSessionEnumerator() else {
+            return;
+        };
         let count = sessions.GetCount().unwrap_or(0);
         for index in 0..count {
-            let Ok(control) = sessions.GetSession(index) else { continue };
-            let (Ok(control2), Ok(volume)) = (control.cast::<IAudioSessionControl2>(), control.cast::<ISimpleAudioVolume>())
-            else {
+            let Ok(control) = sessions.GetSession(index) else {
+                continue;
+            };
+            let (Ok(control2), Ok(volume)) = (
+                control.cast::<IAudioSessionControl2>(),
+                control.cast::<ISimpleAudioVolume>(),
+            ) else {
                 continue;
             };
             if !visit(&control2, &volume) {
@@ -239,21 +278,37 @@ fn scan_sessions(role: ERole, result: &mut Vec<AudioSession>) {
     let titles = process::main_window_titles();
     for_each_session(role, |control, volume| unsafe {
         let state = control.GetState().map(|s| s.0).unwrap_or(0);
-        let Ok(pid) = control.GetProcessId() else { return true };
-        if pid == 0 || result.iter().any(|existing| existing.pid == pid) {
+        let Ok(pid) = control.GetProcessId() else {
+            return true;
+        };
+        if pid == 0 {
+            return true;
+        }
+        let active = state == AudioSessionStateActive.0;
+        let level = volume.GetMasterVolume().unwrap_or(0.0) * 100.0;
+        let muted = volume.GetMute().map(|m| m.as_bool()).unwrap_or(false);
+        if let Some(existing) = result.iter_mut().find(|existing| existing.pid == pid) {
+            if active && !existing.active {
+                existing.active = true;
+                existing.state = state;
+                existing.volume = level;
+                existing.muted = muted;
+            }
             return true;
         }
         let name = process::process_name(pid).unwrap_or_else(|| "Unknown".into());
-        let icon = process::exe_path(pid).map(|path| icons::icon_data_url(&path)).unwrap_or_default();
+        let icon = process::exe_path(pid)
+            .map(|path| icons::icon_data_url(&path))
+            .unwrap_or_default();
         result.push(AudioSession {
             pid,
             name,
             title: titles.get(&pid).cloned().unwrap_or_default(),
             icon,
-            volume: volume.GetMasterVolume().unwrap_or(0.0) * 100.0,
-            muted: volume.GetMute().map(|m| m.as_bool()).unwrap_or(false),
+            volume: level,
+            muted,
             state,
-            active: state == AudioSessionStateActive.0,
+            active,
         });
         true
     });
@@ -261,7 +316,9 @@ fn scan_sessions(role: ERole, result: &mut Vec<AudioSession>) {
 
 pub fn set_session_volume(target_pid: u32, percent: f32) -> bool {
     with_session(target_pid, |volume| unsafe {
-        volume.SetMasterVolume((percent / 100.0).clamp(0.0, 1.0), &GUID::zeroed()).is_ok()
+        volume
+            .SetMasterVolume((percent / 100.0).clamp(0.0, 1.0), &GUID::zeroed())
+            .is_ok()
             && volume.SetMute(percent <= 0.0, &GUID::zeroed()).is_ok()
     })
 }
@@ -273,18 +330,17 @@ pub fn set_session_muted(target_pid: u32, muted: bool) -> bool {
 }
 
 fn with_session(target_pid: u32, apply: impl Fn(&ISimpleAudioVolume) -> bool) -> bool {
-    let mut done = false;
+    let mut found = false;
     let mut applied = false;
     for role in [eConsole, eMultimedia] {
         for_each_session(role, |control, volume| {
             if unsafe { control.GetProcessId() }.ok() == Some(target_pid) {
-                applied = apply(volume);
-                done = true;
-                return false;
+                found = true;
+                applied |= apply(volume);
             }
             true
         });
-        if done {
+        if found {
             break;
         }
     }
@@ -295,13 +351,25 @@ fn with_session(target_pid: u32, apply: impl Fn(&ISimpleAudioVolume) -> bool) ->
 
 pub fn devices(flow: EDataFlow) -> Vec<AudioDevice> {
     let mut result = Vec::new();
-    let Ok(enumerator) = enumerator() else { return result };
+    let Ok(enumerator) = enumerator() else {
+        return result;
+    };
     unsafe {
-        let default_id = enumerator.GetDefaultAudioEndpoint(flow, eConsole).ok().and_then(|d| device_id(&d)).unwrap_or_default();
-        let Ok(collection) = enumerator.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE) else { return result };
+        let default_id = enumerator
+            .GetDefaultAudioEndpoint(flow, eConsole)
+            .ok()
+            .and_then(|d| device_id(&d))
+            .unwrap_or_default();
+        let Ok(collection) = enumerator.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE) else {
+            return result;
+        };
         for index in 0..collection.GetCount().unwrap_or(0) {
-            let Ok(device) = collection.Item(index) else { continue };
-            let Some(id) = device_id(&device) else { continue };
+            let Ok(device) = collection.Item(index) else {
+                continue;
+            };
+            let Some(id) = device_id(&device) else {
+                continue;
+            };
             let name = device
                 .OpenPropertyStore(STGM_READ)
                 .and_then(|store| store.GetValue(&PKEY_Device_FriendlyName))
@@ -309,7 +377,11 @@ pub fn devices(flow: EDataFlow) -> Vec<AudioDevice> {
                 .ok()
                 .filter(|name| !name.is_empty())
                 .unwrap_or_else(|| "Inconnu".into());
-            result.push(AudioDevice { is_default: id == default_id, id, name });
+            result.push(AudioDevice {
+                is_default: id == default_id,
+                id,
+                name,
+            });
         }
     }
     result
@@ -362,7 +434,9 @@ pub fn set_default_device(device_id: &str) -> bool {
     }
     com::ensure_mta();
     unsafe {
-        let Ok(policy) = CoCreateInstance::<_, IPolicyConfig>(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL) else {
+        let Ok(policy) =
+            CoCreateInstance::<_, IPolicyConfig>(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL)
+        else {
             return false;
         };
         let wide: Vec<u16> = device_id.encode_utf16().chain(Some(0)).collect();
@@ -373,4 +447,3 @@ pub fn set_default_device(device_id: &str) -> bool {
         true
     }
 }
-

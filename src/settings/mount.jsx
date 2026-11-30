@@ -30,19 +30,16 @@ export function warmSettings() {
 }
 
 /**
- * @param host élément vide, à sa taille finale, dans `.island-content`
- * @param options.page page à ouvrir (sinon la dernière consultée)
- * @param options.onBack retour au menu de l'Island
- * @param options.onClose repli de l'Island
+ * @param {HTMLElement} host élément vide, à sa taille finale, dans `.island-content`
+ * @param {{ page?: string, onBack?: () => void, onClose?: () => void }} [options]
  */
 export function mountSettings(host, { page, onBack = () => {}, onClose = () => {} } = {}) {
     const root = host.shadowRoot || host.attachShadow({ mode: 'open' });
     root.adoptedStyleSheets = settingsSheets();
-    // Police d'icônes : ses classes doivent exister dans le shadow DOM (la police, elle, est
-    // déjà chargée par la page de l'Island).
+    // Le rendu SVG doit aussi être disponible dans le shadow DOM.
     const icons = document.createElement('link');
     icons.rel = 'stylesheet';
-    icons.href = '/assets/icons/phosphor.css';
+    icons.href = '/assets/icons/lucide.css';
     const container = document.createElement('div');
     container.className = 'settings-root';
     container.tabIndex = -1;
@@ -52,7 +49,7 @@ export function mountSettings(host, { page, onBack = () => {}, onClose = () => {
     // Échap ferme les Réglages, sauf s'il sert déjà à fermer un menu ouvert ; les listes
     // l'écoutent sur le document. L'enregistrement d'un raccourci l'intercepte avant nous.
     root.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        if (!(event instanceof KeyboardEvent) || event.key !== 'Escape' || event.defaultPrevented) return;
         if (root.querySelector('.lg-menu-positioner, [data-open][role="menu"], [role="listbox"]')) return;
         event.preventDefault();
         onClose();

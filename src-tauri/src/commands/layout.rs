@@ -7,16 +7,32 @@ use crate::island::{self, displays, layout};
 use crate::state::AppState;
 
 #[tauri::command]
-pub fn set_island_extent(app: AppHandle, bounds: Option<island::hit_test::CssRect>) -> Result<(), String> {
+pub fn set_island_extent(
+    app: AppHandle,
+    bounds: Option<island::hit_test::CssRect>,
+) -> Result<(), String> {
     if let Some(rect) = bounds {
-        if [rect.x, rect.y, rect.width, rect.height].iter().any(|v| !v.is_finite())
-            || rect.width < 1.0 || rect.height < 1.0 || rect.width > layout::BASE_WIDTH || rect.height > layout::BASE_HEIGHT
-            || rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.width > layout::BASE_WIDTH + 1.0 || rect.y + rect.height > layout::BASE_HEIGHT + 1.0 {
+        if [rect.x, rect.y, rect.width, rect.height]
+            .iter()
+            .any(|v| !v.is_finite())
+            || rect.width < 1.0
+            || rect.height < 1.0
+            || rect.width > layout::BASE_WIDTH
+            || rect.height > layout::BASE_HEIGHT
+            || rect.x < 0.0
+            || rect.y < 0.0
+            || rect.x + rect.width > layout::BASE_WIDTH + 1.0
+            || rect.y + rect.height > layout::BASE_HEIGHT + 1.0
+        {
             return Err("Dimensions de capsule invalides.".into());
         }
     }
     *app.state::<AppState>().expanded_bounds.lock() = bounds;
-    if !app.state::<AppState>().layout_edit_mode.load(Ordering::SeqCst) {
+    if !app
+        .state::<AppState>()
+        .layout_edit_mode
+        .load(Ordering::SeqCst)
+    {
         island::apply_layout(&app);
     }
     Ok(())
@@ -37,13 +53,20 @@ pub fn get_layout_state(app: AppHandle) -> Value {
 
 /// Zone utile de l'écran exprimée dans les coordonnées CSS de la WebView.
 #[tauri::command]
-pub fn context_menu_viewport(app: AppHandle, size: Option<(f64, f64)>) -> Result<Option<Value>, String> {
-    if size.is_some_and(|(w, h)| !w.is_finite() || !h.is_finite() || w < 1.0 || h < 1.0 || w > 4096.0 || h > 4096.0) {
+pub fn context_menu_viewport(
+    app: AppHandle,
+    size: Option<(f64, f64)>,
+) -> Result<Option<Value>, String> {
+    if size.is_some_and(|(w, h)| {
+        !w.is_finite() || !h.is_finite() || w < 1.0 || h < 1.0 || w > 4096.0 || h > 4096.0
+    }) {
         return Err("Dimensions de menu invalides.".into());
     }
     let state = app.state::<AppState>();
     // Le menu ne modifie jamais taille, zoom ou position de la fenêtre.
-    if size.is_none() { return Ok(None); }
+    if size.is_none() {
+        return Ok(None);
+    }
     let window = island::window(&app).ok_or("Fenêtre absente")?;
     let saved = state.layout.lock().clone();
     let monitor = layout::target_monitor(&app, &saved.display_id).ok_or("Écran absent")?;
@@ -120,6 +143,9 @@ pub fn set_target_display(app: AppHandle, display_id: Value) {
         _ => return,
     };
     let current = app.state::<AppState>().layout.lock().clone();
-    let target = layout::Layout { display_id: id, ..current };
+    let target = layout::Layout {
+        display_id: id,
+        ..current
+    };
     island::update_layout(&app, layout::centered_on(&app, &target));
 }

@@ -73,8 +73,14 @@ mod tests {
     #[test]
     #[ignore = "recycles an explicitly supplied owned fixture; restore it using the test runner"]
     fn native_recycle_owned_fixture() {
-        let path = std::path::PathBuf::from(std::env::var_os("NOLYS_RECYCLE_FIXTURE").expect("owned fixture required"));
-        assert!(path.file_name().unwrap().to_string_lossy().starts_with("Nolys-Recycle-Fixture-"));
+        let path = std::path::PathBuf::from(
+            std::env::var_os("NOLYS_RECYCLE_FIXTURE").expect("owned fixture required"),
+        );
+        assert!(path
+            .file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("Nolys-Recycle-Fixture-"));
         assert!(path.is_file());
         super::recycle(&path, 0).unwrap();
         assert!(!path.exists());

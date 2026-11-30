@@ -16,7 +16,7 @@ L’interface actuelle utilise les composants HTML/CSS présents dans le projet.
 | Bibliothèques Rust de `src-tauri/Cargo.toml` | Sérialisation, images, tags musicaux, synchronisation, dialogues et accès Windows. |
 | FFmpeg | Capture/encodage vidéo et génération des vignettes Replay. |
 | RNNoise via `nnnoiseless` | Réduction de bruit du retour micro. |
-| Phosphor | Polices d’icônes présentes dans les ressources. |
+| Lucide et Lucide Animated | Tracés SVG embarqués et mouvements CSS adaptés pour les commandes. Les polices Phosphor historiques sont archivées. [Licences et révisions](../src/public/assets/icons/LICENSES.md) |
 | Inter, Outfit et Fira Code | Polices présentes dans les ressources ; leur présence ne signifie pas que chaque police est utilisée partout. |
 | Deezer, iTunes et Open-Meteo | Pochettes de secours et météo ; recherches de pochettes désactivables et mode hors ligne. Les icônes distantes Iconify ont été remplacées par des monogrammes SVG embarqués propres à Nolys. |
 

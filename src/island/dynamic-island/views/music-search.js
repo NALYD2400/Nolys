@@ -2,6 +2,7 @@
 import { SoundService } from '../../../services/SoundService.js';
 import { escapeHtml } from '../helpers/format.js';
 import { getCurrentTrackSearchQuery, getMusicSearchProvider, getMusicSearchTarget } from '../helpers/music-search.js';
+import { renderModuleArtwork } from '../../../shared/module-art.js';
 
 export const musicSearchView = {
     renderMusicSearch() {
@@ -19,12 +20,12 @@ export const musicSearchView = {
           </button>
           <div class="music-search-heading">
             <span>Recherche musique</span>
-            <small><i class="ph ${provider.icon}"></i> ${escapeHtml(provider.label)} detecte</small>
+            <small><i class="ph ${provider.icon}"></i> ${escapeHtml(provider.label)} détecté</small>
           </div>
         </div>
 
         <div class="music-search-field">
-          <i class="ph ph-magnifying-glass"></i>
+          ${renderModuleArtwork('music-search')}
           <input id="music-search-input" type="text" value="${escapeHtml(draft)}" placeholder="Titre, artiste, album…">
           <button id="music-search-submit" title="Lancer la recherche">
             <i class="ph ph-arrow-square-out"></i>
@@ -43,7 +44,7 @@ export const musicSearchView = {
         </div>
 
         <div class="music-search-hint" id="music-search-hint">
-          Ouvre directement la recherche dans ${escapeHtml(provider.label)} quand c'est possible.
+          Ouvre directement la recherche dans ${escapeHtml(provider.label)} quand c’est possible.
         </div>
       </div>
     `;
@@ -125,8 +126,6 @@ export const musicSearchView = {
         this.launchShortcut(target);
 
         this.musicSearchProviderOverride = null;
-        this.mode = 'music';
-        this.isExpanded = false;
-        this.renderContent();
+        this.collapseIsland({ force: true });
     },
 };

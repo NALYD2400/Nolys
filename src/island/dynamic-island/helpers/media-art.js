@@ -11,7 +11,7 @@ export const APP_ICONS = Object.fromEntries([
     ['facebook','f','#2365a0'], ['x','X','#34343d'], ['reddit','R','#a83b1d'], ['snapchat','Sc','#887600'],
     ['pinterest','P','#a02330'], ['linkedin','in','#205f8d'], ['threads','Th','#34343d'], ['bluesky','B','#2671b4'],
     ['soundcloud','SC','#aa4317'], ['deezer','Dz','#7b36ad'], ['chrome','Ch','#326b43'], ['edge','E','#236987'],
-    ['firefox','Fx','#994020'], ['vlc','V','#97541d'],
+    ['firefox','Fx','#994020'], ['vlc','V','#97541d'], ['discord','D','#4e5bd4'], ['steam','St','#24486f'],
 ].map(([name, letters, color]) => [name, badge(letters, color)]));
 
 /**

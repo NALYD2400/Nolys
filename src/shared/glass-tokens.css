@@ -1,12 +1,14 @@
 /*
  * Verre partagé : une seule source pour le rayon de coque, le flou et les durées.
  * L'Island, la musique, le micro et les Réglages (shadow DOM) héritent de :root.
- * Le flou réel peut ensuite être remplacé sur #dynamic-island par le thème.
+ * Le thème ajuste l’opacité et le flou sur :root. L’aperçu calcule ses couleurs
+ * avec la valeur du curseur pendant le glissement.
  */
 :root {
     --shell-radius: 40px;
     --shell-radius-compact: 28px;
     --sheet-radius: 32px;
+    --island-opacity: 0.92;
     --island-blur: 16px;
     --sheet-blur: 18px;
     --cover-blur: 24px;
@@ -21,3 +23,15 @@
     --motion-vivid: 0.56s;
     --motion-fallback: 0.6s;
 }
+
+:root, .island-preview {
+    --island-glass-bg: rgb(10 10 15 / var(--island-opacity));
+    --island-metal-bg:
+        repeating-linear-gradient(90deg, rgb(255 255 255 / .012) 0px, rgb(255 255 255 / .012) 1px, transparent 1px, transparent 4px),
+        linear-gradient(135deg, rgb(16 16 18 / var(--island-opacity)), rgb(26 26 29 / var(--island-opacity)), rgb(18 18 20 / var(--island-opacity)));
+    --island-holo-bg: linear-gradient(135deg, rgb(12 10 24 / var(--island-opacity)), rgb(18 12 36 / var(--island-opacity)));
+}
+
+:root, body.eco-mode { --island-bg: var(--island-glass-bg); }
+:root[data-island-material="metal"] { --island-bg: var(--island-metal-bg); }
+:root[data-island-material="holo"] { --island-bg: var(--island-holo-bg); }

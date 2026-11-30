@@ -53,14 +53,19 @@ impl Store {
             },
             Err(_) => None,
         };
-        Self { path, values: Mutex::new(values) }
+        Self {
+            path,
+            values: Mutex::new(values),
+        }
     }
 
     pub fn is_initialized(&self) -> bool {
         self.values.lock().is_some()
     }
 
-    pub fn get(&self, key: &str) -> Option<String> { self.values.lock().as_ref()?.get(key).cloned() }
+    pub fn get(&self, key: &str) -> Option<String> {
+        self.values.lock().as_ref()?.get(key).cloned()
+    }
 
     /// Premier remplissage, s'il n'y a encore rien. Renvoie `false` si le fichier existait déjà.
     pub fn seed(&self, values: BTreeMap<String, String>) -> Result<bool, String> {
@@ -106,7 +111,10 @@ impl Store {
 
     /// Écriture atomique : fichier temporaire puis remplacement.
     fn save(&self, values: &BTreeMap<String, String>) -> Result<(), String> {
-        let document = Document { version: 1, values: values.clone() };
+        let document = Document {
+            version: 1,
+            values: values.clone(),
+        };
         let json = serde_json::to_vec_pretty(&document).map_err(|e| e.to_string())?;
         let temp = self.path.with_extension("json.tmp");
         std::fs::write(&temp, json).map_err(|e| e.to_string())?;
@@ -115,7 +123,10 @@ impl Store {
 }
 
 fn filter(values: BTreeMap<String, String>) -> BTreeMap<String, String> {
-    values.into_iter().filter(|(key, value)| is_synced_key(key) && value.len() <= MAX_VALUE_LEN).collect()
+    values
+        .into_iter()
+        .filter(|(key, value)| is_synced_key(key) && value.len() <= MAX_VALUE_LEN)
+        .collect()
 }
 
 /// Au premier lancement, reprend les réglages de l'appli installée (origine `tauri.localhost`),
@@ -125,15 +136,23 @@ pub fn import_installed_settings(app: &AppHandle, store: &Store, data_dir: &Path
     if store.is_initialized() {
         return;
     }
-    let Ok(local) = app.path().app_local_data_dir() else { return };
-    let source = local.join("EBWebView").join("Default").join("Local Storage").join("leveldb");
+    let Ok(local) = app.path().app_local_data_dir() else {
+        return;
+    };
+    let source = local
+        .join("EBWebView")
+        .join("Default")
+        .join("Local Storage")
+        .join("leveldb");
     if !source.is_dir() {
         return;
     }
     let entries = match crate::migration::read_local_storage(&source, data_dir, INSTALLED_ORIGIN) {
         Ok(entries) => filter(entries),
         Err(error) => {
-            log(&format!("[Settings] Could not read the installed app settings: {error}"));
+            log(&format!(
+                "[Settings] Could not read the installed app settings: {error}"
+            ));
             return;
         }
     };
@@ -142,19 +161,35 @@ pub fn import_installed_settings(app: &AppHandle, store: &Store, data_dir: &Path
     }
     let count = entries.len();
     match store.seed(entries) {
-        Ok(_) => log(&format!("[Settings] Imported {count} settings from the installed app")),
+        Ok(_) => log(&format!(
+            "[Settings] Imported {count} settings from the installed app"
+        )),
         Err(error) => log(&format!("[Settings] Could not write {FILE}: {error}")),
     }
 }
 
 #[tauri::command]
-pub async fn ui_settings_write(app: AppHandle, changes: BTreeMap<String, Option<String>>) -> Result<(), String> {
-    crate::commands::blocking(move || app.state::<Store>().apply(changes), Err("interrompu".into())).await
+pub async fn ui_settings_write(
+    app: AppHandle,
+    changes: BTreeMap<String, Option<String>>,
+) -> Result<(), String> {
+    crate::commands::blocking(
+        move || app.state::<Store>().apply(changes),
+        Err("interrompu".into()),
+    )
+    .await
 }
 
 #[tauri::command]
-pub async fn ui_settings_seed(app: AppHandle, values: BTreeMap<String, String>) -> Result<bool, String> {
-    crate::commands::blocking(move || app.state::<Store>().seed(values), Err("interrompu".into())).await
+pub async fn ui_settings_seed(
+    app: AppHandle,
+    values: BTreeMap<String, String>,
+) -> Result<bool, String> {
+    crate::commands::blocking(
+        move || app.state::<Store>().seed(values),
+        Err("interrompu".into()),
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -179,9 +214,17 @@ mod tests {
     fn seed_happens_once_and_survives_reload() {
         let (dir, store) = store();
         assert!(!store.is_initialized());
-        let values = BTreeMap::from([("liquid_motion_level".into(), "vivid".into()), ("other".into(), "x".into())]);
+        let values = BTreeMap::from([
+            ("liquid_motion_level".into(), "vivid".into()),
+            ("other".into(), "x".into()),
+        ]);
         assert!(store.seed(values).unwrap());
-        assert!(!store.seed(BTreeMap::from([("liquid_motion_level".into(), "sober".into())])).unwrap());
+        assert!(!store
+            .seed(BTreeMap::from([(
+                "liquid_motion_level".into(),
+                "sober".into()
+            )]))
+            .unwrap());
 
         let reloaded = Store::load(dir.path());
         assert!(reloaded.is_initialized());
@@ -193,8 +236,18 @@ mod tests {
     #[test]
     fn apply_sets_and_removes_keys() {
         let (dir, store) = store();
-        store.apply(BTreeMap::from([("liquid_a".into(), Some("1".into())), ("liquid_b".into(), Some("2".into()))])).unwrap();
-        store.apply(BTreeMap::from([("liquid_a".into(), None), ("ignored".into(), Some("3".into()))])).unwrap();
+        store
+            .apply(BTreeMap::from([
+                ("liquid_a".into(), Some("1".into())),
+                ("liquid_b".into(), Some("2".into())),
+            ]))
+            .unwrap();
+        store
+            .apply(BTreeMap::from([
+                ("liquid_a".into(), None),
+                ("ignored".into(), Some("3".into())),
+            ]))
+            .unwrap();
         let values = Store::load(dir.path()).values.into_inner().unwrap();
         assert_eq!(values, BTreeMap::from([("liquid_b".into(), "2".into())]));
     }

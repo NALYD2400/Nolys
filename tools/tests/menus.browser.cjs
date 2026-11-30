@@ -150,7 +150,22 @@ const fs = require('node:fs');
         await page.evaluate(() => { window.island.musicData = null; });
 
         await openMenu();
-        assert.equal(await page.locator('.island-menu-item').count(), 10);
+        assert.equal(await page.locator('.island-menu-item').count(), 11);
+        const moduleIcons = page.locator('.island-menu-item .module-art > i');
+        assert.equal(await moduleIcons.count(), 11);
+        assert.equal(await moduleIcons.evaluateAll(icons => icons.every(icon =>
+            getComputedStyle(icon, '::before').maskImage.includes('data:image/svg+xml'))), true);
+
+        const filesTile = page.locator('[data-menu-id="files"]');
+        const filesIcon = filesTile.locator('i');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await filesTile.hover();
+        assert.equal(await filesIcon.evaluate(icon => getComputedStyle(icon, '::after').animationName), 'nolys-icon-down');
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        assert.equal(await filesIcon.evaluate(icon => getComputedStyle(icon, '::after').animationName), 'none');
+        await page.emulateMedia({ reducedMotion: 'no-preference' });
+        await page.mouse.move(0, 0);
+
         const height9 = await page.locator('#dynamic-island').evaluate(el => el.offsetHeight);
         const clipped = await page.locator('.island-menu-grid').evaluate(grid => {
             const bounds = grid.getBoundingClientRect();
@@ -184,11 +199,9 @@ const fs = require('node:fs');
         const destination = await destinationBounds();
         assert.ok(destination.inside && destination.above && destination.scrollable, `destination visible au-dessus : ${JSON.stringify(destination)}`);
         assert.equal(await page.locator('.page').evaluate(el => el.scrollTop), pageScroll, 'ouvrir la liste ne déplace pas la page');
-        const windowsIcons = await page.getByRole('group', { name: 'Windows', exact: true }).locator('[role="option"] .module-art img').evaluateAll(async images => {
-            await Promise.all(images.map(image => image.decode()));
-            return images.map(image => image.getAttribute('src').split('/').at(-1));
-        });
-        assert.deepEqual(windowsIcons, ['files.png', 'settings.png', 'taskmgr.png', 'calc.png', 'terminal.png', 'notepad.png', 'paint.png', 'snipping.png']);
+        const windowsIcons = await page.getByRole('group', { name: 'Windows', exact: true })
+            .locator('[role="option"] .module-art i.ph').evaluateAll(items => items.map(item => item.classList[1]));
+        assert.deepEqual(windowsIcons, ['ph-folder', 'ph-app-window', 'ph-chart-bar', 'ph-calculator', 'ph-terminal-window', 'ph-notebook', 'ph-paint-brush', 'ph-scissors']);
         await screenshot('menus-destination.png');
         await page.keyboard.press('End');
         await page.waitForFunction(() => {
@@ -205,7 +218,12 @@ const fs = require('node:fs');
         await page.getByLabel('Nom du bouton', { exact: true }).fill('Mon dossier');
         await page.getByLabel('Application, dossier ou lien', { exact: true }).fill('C:\\Documents');
         const shortcutIcons = page.getByRole('group', { name: 'Icône du raccourci' });
-        assert.equal(await shortcutIcons.locator('img').count(), 8);
+        assert.equal(await shortcutIcons.locator('.module-art > i').count(), 8);
+        await shortcutIcons.locator('.module-art > i').first().evaluate(icon => {
+            if (!getComputedStyle(icon, '::before').maskImage.includes('data:image/svg+xml')) {
+                throw new Error('Le sélecteur de pictogrammes doit afficher un SVG Lucide');
+            }
+        });
         await shortcutIcons.getByRole('button', { name: 'Site web', exact: true }).click();
         await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
         await page.waitForTimeout(100);
@@ -215,7 +233,7 @@ const fs = require('node:fs');
         assert.equal(saved.modules.at(-1).name, 'Mon dossier');
 
         await openMenu();
-        assert.equal(await page.locator('.island-menu-item').count(), 10);
+        assert.equal(await page.locator('.island-menu-item').count(), 11);
         assert.equal(await page.locator('[data-menu-id="files"]').count(), 0);
         await page.getByRole('button', { name: 'Mon dossier', exact: true }).click();
         await page.waitForFunction(() => !window.island.isExpanded);
@@ -242,9 +260,9 @@ const fs = require('node:fs');
         await page.waitForFunction(() => window.island?.localPlayer);
         await openMenu();
         assert.equal(await page.getByRole('button', { name: 'Mes documents', exact: true }).count(), 1);
-        const personalIcon = page.getByRole('button', { name: 'Mes documents', exact: true }).locator('img');
-        assert.match(await personalIcon.getAttribute('src'), /\/globe\.png$/);
-        await personalIcon.evaluate(image => image.decode());
+        const personalIcon = page.getByRole('button', { name: 'Mes documents', exact: true }).locator('.module-art > .ph-globe');
+        assert.equal(await personalIcon.evaluate(icon =>
+            getComputedStyle(icon, '::before').maskImage.includes('data:image/svg+xml')), true);
         const persisted = await page.evaluate(() => JSON.parse(localStorage.getItem('liquid_menus')));
         assert.equal(persisted.showMedia, false);
         assert.ok(persisted.context.some(entry => entry.id === 'menu'));
@@ -337,7 +355,56 @@ const fs = require('node:fs');
             return heights;
         });
         assert.ok(moduleHeights[0] > 100 && moduleHeights[0] === moduleHeights[1], `menu des modules au bord bas : ${moduleHeights}`);
+
+        await page.evaluate(({ width, height }) => {
+            window.island.applyLayoutConfig({ scale: 1 });
+            window.island.applyWindowViewport({ x: 0, y: 0, width, height, scale: 1, offsetX: 0, offsetY: 0 });
+            window.island.openSettings('appearance');
+        }, nativeViewport);
+        const opacitySlider = page.getByRole('slider', { name: 'Opacité', exact: true });
+        await opacitySlider.waitFor({ state: 'visible' });
+        await settled();
+        screenArea = null;
+        const matchingSurfaces = async opacity => page.waitForFunction(expected => {
+            const island = window.island.el;
+            const menu = document.getElementById('island-context-menu');
+            const preview = window.island._settingsHost.shadowRoot.querySelector('.island-preview-capsule');
+            if (!menu || !preview) return false;
+            const [capsule, context, example] = [island, menu, preview].map(element => getComputedStyle(element));
+            const fill = style => style.backgroundColor + style.backgroundImage;
+            return capsule.getPropertyValue('--island-opacity').trim() === expected
+                && example.getPropertyValue('--island-opacity').trim() === expected
+                && fill(capsule) === fill(context) && fill(context) === fill(example)
+                && capsule.backdropFilter === context.backdropFilter;
+        }, opacity);
+
+        for (const [material, label] of [['glass', 'Verre'], ['metal', 'Métal'], ['holo', 'Holo']]) {
+            await page.getByRole('button', { name: label, exact: true }).click();
+            await opacitySlider.press('Home');
+            await page.waitForFunction(value => document.documentElement.dataset.islandMaterial === value
+                && document.documentElement.style.getPropertyValue('--island-opacity') === '0.5', material);
+            await page.evaluate(() => {
+                const island = window.island;
+                const layer = island.el.querySelector('.island-bg-layer');
+                layer.style.backgroundImage = 'linear-gradient(#ff9900, #0044cc)';
+                layer.style.opacity = '0.4';
+                layer.style.filter = 'blur(15px) saturate(180%)';
+                island.showContextMenu(850, 240);
+            });
+            await matchingSurfaces('0.5');
+            assert.equal(await page.locator('#island-context-menu .island-bg-layer').evaluate(layer => {
+                const islandLayer = window.island.el.querySelector('.island-bg-layer');
+                return ['backgroundImage', 'opacity', 'filter'].every(property => layer.style[property] === islandLayer.style[property]);
+            }), true);
+            await page.evaluate(() => window.island.closeContextMenu());
+            await opacitySlider.press('End');
+            await page.waitForFunction(() => document.documentElement.style.getPropertyValue('--island-opacity') === '1');
+            await page.evaluate(() => window.island.showContextMenu(850, 240));
+            await matchingSurfaces('1');
+            await page.evaluate(() => window.island.closeContextMenu());
+        }
+
         assert.deepEqual(errors, []);
-        console.log('OK — menus : clic droit dans les vues, menus locaux, saisie, clavier, curseurs, personnalisation, persistance et défilement');
+        console.log('OK — menus : navigation, personnalisation, persistance, icônes SVG et opacité des trois matériaux');
     } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exit(1); });

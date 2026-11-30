@@ -32,10 +32,14 @@ test('bounded settings preserve zero, valid choices and native defaults', () => 
     assert.equal(value.pillCoverShape,'rounded'); assert.equal(value.vizColorMode,'cyberpunk');
     assert.equal(value.shortcuts.length,4); assert.equal(value.weatherCity,'');
 });
-test('offline artwork keeps embedded images and blocks remote images', async () => {
+test('offline artwork keeps embedded and local Tauri images and blocks remote images', async () => {
     globalThis.localStorage = storage({liquid_offline_mode:'true'});
     assert.equal(offlineArt('https://example.com/cover.jpg'),'');
     assert.equal(offlineArt('//example.com/cover.jpg'),'');
+    assert.equal(offlineArt('https://asset.localhost.evil.com/cover.jpg'),'');
+    assert.equal(offlineArt('https://user@asset.localhost/cover.jpg'),'');
+    assert.equal(offlineArt('http://asset.localhost/C:/Music (1)/cover.jpg'),'http://asset.localhost/C:/Music (1)/cover.jpg');
+    assert.equal(offlineArt('https://asset.localhost/C:/Music/cover.jpg'),'https://asset.localhost/C:/Music/cover.jpg');
     assert.equal(offlineArt('data:image/png;base64,AA'),'data:image/png;base64,AA');
     const {APP_ICONS}=await import('../../src/island/dynamic-island/helpers/media-art.js');
     assert.ok(Object.values(APP_ICONS).every(v=>v.startsWith('data:image/svg+xml,')));
@@ -53,4 +57,50 @@ test('local rollback failures never prevent native rollback and all failures rem
     let rolledBack=false;
     assert.equal(await preferenceTransaction(async()=>42,[()=>{rolledBack=true;}]),42);
     assert.equal(rolledBack,false);
+});
+
+test('expanded music player respects offline mode, ignores malformed bgImage, and quotes cover URLs', async () => {
+    const { musicView } = await import('../../src/island/dynamic-island/views/music.js');
+    const bgLayer = { style: {} };
+    const noop = () => {};
+    const createIsland = (musicData = null) => ({
+        ...musicView,
+        musicData,
+        content: { innerHTML: '', querySelector: () => null },
+        el: { querySelector: selector => selector === '.island-bg-layer' ? bgLayer : null },
+        syncCoverReadability: noop,
+        isCurrentMusicFavorite: () => false,
+        getVizBarCount: () => 5,
+        getVizWidth: () => 24,
+        setupTitleMarquee: noop,
+        syncVisualizerActivity: noop,
+        refreshCurrentMediaVolumeSession: noop,
+        syncGlassControls: noop,
+        getPlayerCoverOpacity: () => 0.5,
+    });
+
+    globalThis.localStorage = storage({
+        liquid_offline_mode: 'true',
+        liquid_island_config: JSON.stringify({ bgImage: 'https://offline-probe.invalid/bg.png' }),
+    });
+    createIsland().renderMusic();
+    assert.equal(bgLayer.style.backgroundImage, 'none');
+
+    globalThis.localStorage = storage({
+        liquid_island_config: JSON.stringify({ bgImage: 123 }),
+    });
+    assert.doesNotThrow(() => createIsland().renderMusic());
+    assert.equal(bgLayer.style.backgroundImage, 'none');
+
+    globalThis.localStorage = storage({ liquid_offline_mode: 'true' });
+    createIsland({
+        title: 'Track',
+        artist: 'Artist',
+        cover: 'http://asset.localhost/C:/Music (1)/cover.jpg',
+        isPlaying: true,
+        progress: 0,
+        duration: 1000,
+    }).renderMusic();
+    assert.equal(bgLayer.style.backgroundImage, 'url("http://asset.localhost/C:/Music (1)/cover.jpg")');
+    delete globalThis.localStorage;
 });

@@ -1,5 +1,8 @@
-/** One native toggle, with confirmed state and protection against late reads. */
-export function bindSystemTile({ element, key, channel, invoke, labels = {}, onError = () => {} }) {
+/**
+ * One native toggle, with confirmed state and protection against late reads.
+ * @param {{ element: HTMLButtonElement, key: string, channel: string, invoke: (channel: string, action: string) => Promise<any>, labels?: { on?: string, off?: string, pending?: string }, onError?: (message: string) => void }} config
+ */
+export function bindSystemTile({ element, key, channel, invoke, labels = {}, onError = (_message = '') => {} }) {
     let value = null, writing = false, reading = false, version = 0, disposed = false;
     const errors = { denied: 'Accès refusé', not_found: 'Absent', disabled: 'Verrouillé', unknown: 'Indisponible', failed: 'Échec', error: 'Échec' };
     const current = () => !disposed && element.isConnected;

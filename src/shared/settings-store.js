@@ -17,7 +17,12 @@ let persistence = { status: 'saved', error: '' };
 const persistenceListeners = new Set();
 let retryPersistence = () => Promise.resolve();
 export const getSettingsPersistence = () => persistence;
-export const subscribeSettingsPersistence = listener => { persistenceListeners.add(listener); return () => persistenceListeners.delete(listener); };
+export const subscribeSettingsPersistence = listener => {
+    persistenceListeners.add(listener);
+    return () => {
+        persistenceListeners.delete(listener);
+    };
+};
 export const retrySettingsPersistence = () => retryPersistence();
 export async function ensureSettingsSaved() {
     await retryPersistence();

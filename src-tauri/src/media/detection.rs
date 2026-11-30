@@ -39,7 +39,9 @@ pub fn service_display_name(service: &str) -> &'static str {
 
 fn is_browser_app_id(app_id: &str) -> bool {
     let id = app_id.to_lowercase();
-    ["chrome", "msedge", "edge", "firefox"].iter().any(|b| id.contains(b))
+    ["chrome", "msedge", "edge", "firefox"]
+        .iter()
+        .any(|b| id.contains(b))
 }
 
 fn browser_process_name(app_id: &str) -> &'static str {
@@ -83,7 +85,8 @@ pub fn enrich(mut media: RawMedia) -> RawMedia {
     if !inferred.is_empty() {
         media.app_id = inferred;
     }
-    if (media.artist.trim().is_empty() || media.artist == "Artiste inconnu") && !service.is_empty() {
+    if (media.artist.trim().is_empty() || media.artist == "Artiste inconnu") && !service.is_empty()
+    {
         media.artist = service.into();
     }
     media
@@ -91,13 +94,38 @@ pub fn enrich(mut media: RawMedia) -> RawMedia {
 
 fn is_own_process(name: &str) -> bool {
     let n = name.to_lowercase();
-    n == "nolys" || n == "nolys.exe" || n.contains("liquid dynamic island") || n.contains("liquid-dynamic-island") || n.contains("liquid_core") || n == "electron"
+    n == "nolys"
+        || n == "nolys.exe"
+        || n == "msedgewebview2"
+        || n == "msedgewebview2.exe"
+        || n.contains("liquid dynamic island")
+        || n.contains("liquid-dynamic-island")
+        || n.contains("liquid_core")
+        || n == "electron"
 }
 
 fn is_likely_media_process(name: &str, window_title: &str) -> bool {
     const MEDIA_NAMES: [&str; 20] = [
-        "spotify", "chrome", "msedge", "firefox", "brave", "opera", "vlc", "wmplayer", "music.ui", "itunes", "deezer",
-        "tidal", "foobar2000", "winamp", "aimp", "potplayer", "mpv", "plex", "netflix", "primevideo",
+        "spotify",
+        "chrome",
+        "msedge",
+        "firefox",
+        "brave",
+        "opera",
+        "vlc",
+        "wmplayer",
+        "music.ui",
+        "itunes",
+        "deezer",
+        "tidal",
+        "foobar2000",
+        "winamp",
+        "aimp",
+        "potplayer",
+        "mpv",
+        "plex",
+        "netflix",
+        "primevideo",
     ];
     let n = name.to_lowercase();
     if is_own_process(&n) {
@@ -126,7 +154,10 @@ fn display_app_name(process: &str) -> String {
         }
     }
     let mut chars = name.chars();
-    chars.next().map(|first| first.to_uppercase().chain(chars).collect()).unwrap_or_default()
+    chars
+        .next()
+        .map(|first| first.to_uppercase().chain(chars).collect())
+        .unwrap_or_default()
 }
 
 fn clean_fallback_title(title: &str, process: &str) -> String {
@@ -144,7 +175,10 @@ fn clean_fallback_title(title: &str, process: &str) -> String {
     let mut clean = title.trim().to_string();
     for suffix in SUFFIXES {
         let cut = clean.len().wrapping_sub(suffix.len());
-        if clean.len() >= suffix.len() && clean.is_char_boundary(cut) && clean[cut..].eq_ignore_ascii_case(suffix) {
+        if clean.len() >= suffix.len()
+            && clean.is_char_boundary(cut)
+            && clean[cut..].eq_ignore_ascii_case(suffix)
+        {
             clean = clean[..cut].trim().to_string();
         }
     }
@@ -162,9 +196,13 @@ pub fn wasapi_fallback() -> Option<RawMedia> {
         .filter(|s| is_likely_media_process(&s.name, &s.title))
         .collect();
 
-    let picked = candidates.iter().find(|s| !s.title.trim().is_empty()).or(candidates.first())?;
+    let picked = candidates
+        .iter()
+        .find(|s| !s.title.trim().is_empty())
+        .or(candidates.first())?;
 
-    let mut app_id = infer_streaming_service(&format!("{} {}", picked.name, picked.title)).to_string();
+    let mut app_id =
+        infer_streaming_service(&format!("{} {}", picked.name, picked.title)).to_string();
     if app_id.is_empty() {
         app_id = picked.name.clone();
     }
@@ -173,7 +211,11 @@ pub fn wasapi_fallback() -> Option<RawMedia> {
     if title.trim().is_empty() {
         title = "Lecture detectee".into();
     }
-    let artist = if service.is_empty() { display_app_name(&picked.name) } else { service.into() };
+    let artist = if service.is_empty() {
+        display_app_name(&picked.name)
+    } else {
+        service.into()
+    };
 
     Some(RawMedia {
         title,
@@ -184,4 +226,16 @@ pub fn wasapi_fallback() -> Option<RawMedia> {
         progress: 0,
         duration: 0,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn webview2_is_excluded_without_breaking_edge() {
+        assert!(is_own_process("msedgewebview2"));
+        assert!(!is_likely_media_process("msedgewebview2", "Nolys"));
+        assert!(is_likely_media_process("msedge", "YouTube"));
+    }
 }

@@ -25,7 +25,13 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { enabled: false, style: "blur".into(), intensity: "moderate".into(), darken: 20, delay_ms: 800 }
+        Self {
+            enabled: false,
+            style: "blur".into(),
+            intensity: "moderate".into(),
+            darken: 20,
+            delay_ms: 800,
+        }
     }
 }
 
@@ -40,7 +46,10 @@ pub struct SettingsPatch {
 }
 
 fn as_i64(value: &serde_json::Value) -> Option<i64> {
-    value.as_i64().or_else(|| value.as_f64().map(|f| f as i64)).or_else(|| value.as_str()?.trim().parse().ok())
+    value
+        .as_i64()
+        .or_else(|| value.as_f64().map(|f| f as i64))
+        .or_else(|| value.as_str()?.trim().parse().ok())
 }
 
 struct State {
@@ -67,13 +76,24 @@ fn default_wallpaper() -> Option<String> {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".into());
     ["img0.jpg", "img19.jpg"]
         .iter()
-        .map(|name| Path::new(&root).join("Web").join("Wallpaper").join("Windows").join(name))
+        .map(|name| {
+            Path::new(&root)
+                .join("Web")
+                .join("Wallpaper")
+                .join("Windows")
+                .join(name)
+        })
         .find(|path| path.exists())
         .map(|path| path.to_string_lossy().into_owned())
 }
 
-const TEMP_MARKERS: [&str; 5] =
-    ["current_wallpaper", "processed_wallpaper", "liquid-dynamic-island", "liquid dynamic island", "com.nalyd.liquid-dynamic-island"];
+const TEMP_MARKERS: [&str; 5] = [
+    "current_wallpaper",
+    "processed_wallpaper",
+    "liquid-dynamic-island",
+    "liquid dynamic island",
+    "com.nalyd.liquid-dynamic-island",
+];
 
 impl WallpaperSync {
     pub fn new(data_dir: PathBuf) -> Arc<Self> {
@@ -101,12 +121,14 @@ impl WallpaperSync {
     /// the current desktop has been restored.
     pub fn suspend_updates(&self) {
         let mut state = self.state.lock();
-        state.suspended = true; state.pending_cover = None;
+        state.suspended = true;
+        state.pending_cover = None;
         self.generation.fetch_add(1, Ordering::SeqCst);
     }
     pub fn resume_updates(&self) {
         let mut state = self.state.lock();
-        state.suspended = false; state.last_cover.clear();
+        state.suspended = false;
+        state.last_cover.clear();
     }
 
     fn is_temp_wallpaper(&self, path: &str) -> bool {
@@ -125,11 +147,16 @@ impl WallpaperSync {
     /// Mémorise le fond d'écran « réel » de l'utilisateur pour pouvoir le restaurer.
     pub fn store_original(&self) {
         let current = system::current_wallpaper();
-        log(&format!("[Wallpaper Sync] Fetched wallpaper from registry: {current}"));
+        log(&format!(
+            "[Wallpaper Sync] Fetched wallpaper from registry: {current}"
+        ));
 
-        if !current.is_empty() && Path::new(&current).exists() && !self.is_temp_wallpaper(&current) {
+        if !current.is_empty() && Path::new(&current).exists() && !self.is_temp_wallpaper(&current)
+        {
             let _ = std::fs::write(self.backup_path(), &current);
-            log(&format!("[Wallpaper Sync] Valid original wallpaper stored and backed up: {current}"));
+            log(&format!(
+                "[Wallpaper Sync] Valid original wallpaper stored and backed up: {current}"
+            ));
             self.state.lock().original = current;
             return;
         }
@@ -145,15 +172,24 @@ impl WallpaperSync {
     fn find_original(&self) -> Option<String> {
         if let Ok(backed_up) = std::fs::read_to_string(self.backup_path()) {
             let backed_up = backed_up.trim().to_string();
-            if !backed_up.is_empty() && Path::new(&backed_up).exists() && !self.is_temp_wallpaper(&backed_up) {
+            if !backed_up.is_empty()
+                && Path::new(&backed_up).exists()
+                && !self.is_temp_wallpaper(&backed_up)
+            {
                 log(&format!("[Wallpaper Sync] Restored original wallpaper path from backup file: {backed_up}"));
                 return Some(backed_up);
             }
-            log(&format!("[Wallpaper Sync] Backup file path does not exist on disk: {backed_up}"));
+            log(&format!(
+                "[Wallpaper Sync] Backup file path does not exist on disk: {backed_up}"
+            ));
         }
-        let found = system::wallpaper_history().into_iter().find(|p| Path::new(p).exists() && !self.is_temp_wallpaper(p))?;
+        let found = system::wallpaper_history()
+            .into_iter()
+            .find(|p| Path::new(p).exists() && !self.is_temp_wallpaper(p))?;
         let _ = std::fs::write(self.backup_path(), &found);
-        log(&format!("[Wallpaper Sync] Recovered original wallpaper from Windows history: {found}"));
+        log(&format!(
+            "[Wallpaper Sync] Recovered original wallpaper from Windows history: {found}"
+        ));
         Some(found)
     }
 
@@ -164,7 +200,9 @@ impl WallpaperSync {
         if current.is_empty() || !self.is_temp_wallpaper(&current) {
             return;
         }
-        log(&format!("[Wallpaper Sync] Desktop still shows a cover while sync is off: {current}"));
+        log(&format!(
+            "[Wallpaper Sync] Desktop still shows a cover while sync is off: {current}"
+        ));
         if self.state.lock().original.is_empty() {
             if let Some(found) = self.find_original() {
                 self.state.lock().original = found;
@@ -195,7 +233,11 @@ impl WallpaperSync {
         if self.generation.load(Ordering::SeqCst) != generation {
             return;
         }
-        let original = if !original.is_empty() && Path::new(&original).exists() { Some(original) } else { self.find_original() };
+        let original = if !original.is_empty() && Path::new(&original).exists() {
+            Some(original)
+        } else {
+            self.find_original()
+        };
         match original.or_else(default_wallpaper) {
             Some(path) => {
                 system::set_wallpaper(&path);
@@ -226,8 +268,10 @@ impl WallpaperSync {
         if let Some(enabled) = patch.enabled {
             s.enabled = enabled;
         }
-        let style_changed =
-            before.style != s.style || before.intensity != s.intensity || before.darken != s.darken || before.delay_ms != s.delay_ms;
+        let style_changed = before.style != s.style
+            || before.intensity != s.intensity
+            || before.darken != s.darken
+            || before.delay_ms != s.delay_ms;
         (before.enabled, s.enabled, style_changed)
     }
 
@@ -241,7 +285,9 @@ impl WallpaperSync {
 
     /// Demande l'application d'une pochette (avec anti-rebond). Pochette vide = restaurer.
     pub fn update(self: &Arc<Self>, cover: String) {
-        if cover.len() > http::MAX_IMAGE_BYTES * 4 / 3 + 256 { return; }
+        if cover.len() > http::MAX_IMAGE_BYTES * 4 / 3 + 256 {
+            return;
+        }
         let (delay, generation) = {
             let mut state = self.state.lock();
             if !state.settings.enabled || state.suspended {
@@ -262,7 +308,10 @@ impl WallpaperSync {
                 return;
             }
             state.pending_cover = Some(cover.clone());
-            (state.settings.delay_ms.clamp(0, 30_000) as u64, self.generation.fetch_add(1, Ordering::SeqCst) + 1)
+            (
+                state.settings.delay_ms.clamp(0, 30_000) as u64,
+                self.generation.fetch_add(1, Ordering::SeqCst) + 1,
+            )
         };
 
         let this = Arc::clone(self);
@@ -273,19 +322,28 @@ impl WallpaperSync {
             if this.generation.load(Ordering::SeqCst) != generation {
                 return; // une pochette plus récente a pris le relais
             }
-            let _ = tauri::async_runtime::spawn_blocking(move || this.execute(&cover, generation)).await;
+            let _ = tauri::async_runtime::spawn_blocking(move || this.execute(&cover, generation))
+                .await;
         });
     }
 
     fn execute(&self, cover: &str, generation: u64) {
+        if self.state.lock().original.is_empty() {
+            self.store_original();
+        }
         let cancelled = || {
             let state = self.state.lock();
-            !state.settings.enabled || state.suspended || self.generation.load(Ordering::SeqCst) != generation
+            !state.settings.enabled
+                || state.suspended
+                || self.generation.load(Ordering::SeqCst) != generation
         };
-        if cancelled() { return; }
+        if cancelled() {
+            return;
+        }
         let settings = self.state.lock().settings.clone();
         let bytes = if let Some(rest) = cover.strip_prefix("data:image/") {
-            rest.split_once(";base64,").and_then(|(_, data)| base64::engine::general_purpose::STANDARD.decode(data).ok())
+            rest.split_once(";base64,")
+                .and_then(|(_, data)| base64::engine::general_purpose::STANDARD.decode(data).ok())
         } else if cover.starts_with("http://") || cover.starts_with("https://") {
             http::get_bytes_cancellable(cover, &cancelled)
         } else {
@@ -296,16 +354,44 @@ impl WallpaperSync {
             self.clear_pending(generation);
             return;
         };
-        if bytes.len() > http::MAX_IMAGE_BYTES || cancelled() { self.clear_pending(generation); return; }
-        if std::fs::create_dir_all(&self.data_dir).is_err() { self.clear_pending(generation); return; }
-        let Ok(staged) = tempfile::Builder::new().prefix("wallpaper-stage-").tempdir_in(&self.data_dir) else { self.clear_pending(generation); return; };
+        if bytes.len() > http::MAX_IMAGE_BYTES || cancelled() {
+            self.clear_pending(generation);
+            return;
+        }
+        if std::fs::create_dir_all(&self.data_dir).is_err() {
+            self.clear_pending(generation);
+            return;
+        }
+        let Ok(staged) = tempfile::Builder::new()
+            .prefix("wallpaper-stage-")
+            .tempdir_in(&self.data_dir)
+        else {
+            self.clear_pending(generation);
+            return;
+        };
         let rendered = staged.path().join("wallpaper.jpg");
         {
             let _render = self.render_lock.lock();
-            if cancelled() { return; }
-            let passes = match settings.intensity.as_str() { "light" => 3, "strong" => 8, _ => 5 };
-            if let Err(error) = render::prepare(&bytes, &rendered, &settings.style, passes, settings.darken.clamp(0, 50) as u32, system::largest_screen_size(), &cancelled) {
-                if !cancelled() { log(&format!("[Wallpaper Sync] Cover render failed: {error}")); }
+            if cancelled() {
+                return;
+            }
+            let passes = match settings.intensity.as_str() {
+                "light" => 3,
+                "strong" => 8,
+                _ => 5,
+            };
+            if let Err(error) = render::prepare(
+                &bytes,
+                &rendered,
+                &settings.style,
+                passes,
+                settings.darken.clamp(0, 50) as u32,
+                system::largest_screen_size(),
+                &cancelled,
+            ) {
+                if !cancelled() {
+                    log(&format!("[Wallpaper Sync] Cover render failed: {error}"));
+                }
                 self.clear_pending(generation);
                 return;
             }
@@ -314,19 +400,31 @@ impl WallpaperSync {
         // publication and SPI call share the restoration lock.
         let _apply = self.apply_lock.lock();
         let mut state = self.state.lock();
-        if !state.settings.enabled || state.suspended || self.generation.load(Ordering::SeqCst) != generation { return; }
+        if !state.settings.enabled
+            || state.suspended
+            || self.generation.load(Ordering::SeqCst) != generation
+        {
+            return;
+        }
         let next_index = if state.file_index == 1 { 2 } else { 1 };
-        let path = self.data_dir.join(format!("current_wallpaper_{next_index}.jpg"));
+        let path = self
+            .data_dir
+            .join(format!("current_wallpaper_{next_index}.jpg"));
         let publish = || -> Result<(), String> {
-            let mut temporary = tempfile::NamedTempFile::new_in(&self.data_dir).map_err(|e| e.to_string())?;
+            let mut temporary =
+                tempfile::NamedTempFile::new_in(&self.data_dir).map_err(|e| e.to_string())?;
             let mut image = std::fs::File::open(&rendered).map_err(|e| e.to_string())?;
-            std::io::copy(&mut image, temporary.as_file_mut()).and_then(|_| temporary.as_file().sync_all()).map_err(|e| e.to_string())?;
+            std::io::copy(&mut image, temporary.as_file_mut())
+                .and_then(|_| temporary.as_file().sync_all())
+                .map_err(|e| e.to_string())?;
             temporary.persist(&path).map_err(|e| e.to_string())?;
             system::set_wallpaper(&path.to_string_lossy());
             Ok(())
         };
         if let Err(error) = publish() {
-            log(&format!("[Wallpaper Sync] Wallpaper publication failed: {error}"));
+            log(&format!(
+                "[Wallpaper Sync] Wallpaper publication failed: {error}"
+            ));
             state.pending_cover = None;
             return;
         }
@@ -337,7 +435,9 @@ impl WallpaperSync {
 
     fn clear_pending(&self, generation: u64) {
         let mut state = self.state.lock();
-        if self.generation.load(Ordering::SeqCst) == generation { state.pending_cover = None; }
+        if self.generation.load(Ordering::SeqCst) == generation {
+            state.pending_cover = None;
+        }
     }
 }
 
@@ -346,16 +446,22 @@ mod tests {
     use super::*;
     #[test]
     fn a_superseded_worker_cannot_clear_the_new_pending_cover() {
-        let dir = tempfile::tempdir().unwrap(); let sync = WallpaperSync::new(dir.path().into());
+        let dir = tempfile::tempdir().unwrap();
+        let sync = WallpaperSync::new(dir.path().into());
         sync.state.lock().pending_cover = Some("new cover".into());
         sync.generation.store(2, Ordering::SeqCst);
         sync.clear_pending(1);
-        assert_eq!(sync.state.lock().pending_cover.as_deref(), Some("new cover"));
-        sync.clear_pending(2); assert!(sync.state.lock().pending_cover.is_none());
+        assert_eq!(
+            sync.state.lock().pending_cover.as_deref(),
+            Some("new cover")
+        );
+        sync.clear_pending(2);
+        assert!(sync.state.lock().pending_cover.is_none());
     }
     #[test]
     fn cancelling_a_pending_render_invalidates_its_generation_without_waiting_for_rendering() {
-        let dir = tempfile::tempdir().unwrap(); let sync = WallpaperSync::new(dir.path().into());
+        let dir = tempfile::tempdir().unwrap();
+        let sync = WallpaperSync::new(dir.path().into());
         sync.state.lock().pending_cover = Some("cover".into());
         let _render = sync.render_lock.lock();
         assert_eq!(sync.cancel_pending(), 1);
@@ -364,13 +470,16 @@ mod tests {
     }
     #[test]
     fn shutdown_suspension_rejects_new_media_events_until_an_explicit_resume() {
-        let dir = tempfile::tempdir().unwrap(); let sync = WallpaperSync::new(dir.path().into());
+        let dir = tempfile::tempdir().unwrap();
+        let sync = WallpaperSync::new(dir.path().into());
         sync.state.lock().settings.enabled = true;
         sync.suspend_updates();
         let generation = sync.generation.load(Ordering::SeqCst);
         sync.update("data:image/png;base64,ignored".into());
         assert_eq!(sync.generation.load(Ordering::SeqCst), generation);
         assert!(sync.state.lock().pending_cover.is_none());
-        sync.resume_updates(); assert!(!sync.state.lock().suspended); assert!(sync.is_enabled());
+        sync.resume_updates();
+        assert!(!sync.state.lock().suspended);
+        assert!(sync.is_enabled());
     }
 }

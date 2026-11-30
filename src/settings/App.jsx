@@ -20,6 +20,7 @@ import Position from './pages/Position.jsx';
 import About from './pages/About.jsx';
 import Menus from './pages/Menus.jsx';
 import { getSettingsPersistence, subscribeSettingsPersistence, retrySettingsPersistence } from '../shared/settings-store.js';
+import { whileBusy } from './state/busy.js';
 
 const PAGES = [
     { id: 'general', label: 'Général', icon: 'ph-gear-six', color: '#8e8e93', Page: General },
@@ -28,7 +29,7 @@ const PAGES = [
     { id: 'appearance', label: 'Apparence', icon: 'ph-paint-brush', color: '#af52de', Page: Appearance },
     { id: 'music', label: 'Musique', icon: 'ph-music-notes', color: '#ff2d55', Page: Music },
     { id: 'wallpaper', label: 'Fond d’écran', icon: 'ph-image', color: '#0a84ff', Page: Wallpaper },
-    { id: 'control', label: 'Centre de contrôle', icon: 'ph-squares-four', color: '#ff9f0a', Page: ControlCenter },
+    { id: 'control', label: 'Centre de contrôle', icon: 'ph-toggle-left', color: '#ff9f0a', Page: ControlCenter },
     { id: 'shortcuts', label: 'Raccourcis', icon: 'ph-keyboard', color: '#bf5af2', Page: Shortcuts },
     { id: 'mic', label: 'Retour micro', icon: 'ph-microphone', color: '#e08a5a', Page: MicMonitor },
     { id: 'position', label: 'Position', icon: 'ph-arrows-out-cardinal', color: '#30d158', Page: Position },
@@ -96,7 +97,9 @@ export default function App({ host, initialPage, pageRequest, onBack, onClose })
     }, [pageId]);
 
     async function resetCurrentPage() {
-        if (resetting || !window.confirm(`Réinitialiser les réglages de la page « ${page.label} » ? Une sauvegarde de récupération sera conservée.`)) return;
+        if (resetting) return;
+        const confirmed = await whileBusy(() => window.confirm(`Réinitialiser les réglages de la page « ${page.label} » ? Une sauvegarde de récupération sera conservée.`));
+        if (!confirmed) return;
         setResetting(true);
         setActionError('');
         try {

@@ -486,6 +486,11 @@ const { spawnSync } = require('node:child_process');
                 networkSample = null;
                 await page.evaluate(() => window.island.refreshNetwork());
                 assert.equal(await page.locator('.net-display-dl').textContent(), '—Mbps', 'missing telemetry must not display invented speeds');
+                networkSample = { netDown: 1024, netUp: 64 };
+                await page.evaluate(() => window.island.setMode('menu')); await settled();
+                assert.equal(await page.evaluate(() => window.island._networkAvailable), false, 'leaving network resets cached telemetry');
+                await page.evaluate(() => window.island.setMode('network')); await settled();
+                assert.equal(await page.locator('.net-display-dl').textContent(), '8.4Mbps', 'reopening network fetches live throughput');
             }
             const box = await page.locator('#dynamic-island').boundingBox();
             assert.ok(box.x >= 0 && box.y >= 0 && box.x + box.width <= nativeViewport.width + 1 && box.y + box.height <= nativeViewport.height + 1, `${mode} must fit the native viewport: ${JSON.stringify(box)}`);

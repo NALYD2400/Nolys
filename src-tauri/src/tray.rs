@@ -1,22 +1,52 @@
 //! Icône de la zone de notification et son menu.
 
+use parking_lot::Mutex;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, TrayIconBuilder, TrayIconEvent};
-use tauri::AppHandle;
+use tauri::{AppHandle, Wry};
 use tauri_plugin_autostart::ManagerExt;
 
 use crate::island;
 
+static AUTOSTART_ITEM: Mutex<Option<CheckMenuItem<Wry>>> = Mutex::new(None);
+
+pub fn sync_autostart(enabled: bool) {
+    if let Some(item) = AUTOSTART_ITEM.lock().as_ref() {
+        let _ = item.set_checked(enabled);
+    }
+}
+
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let autostart_enabled = app.autolaunch().is_enabled().unwrap_or(false);
 
-    let toggle = MenuItem::with_id(app, "toggle", "Afficher / Masquer l'Island", true, None::<&str>)?;
+    let toggle = MenuItem::with_id(
+        app,
+        "toggle",
+        "Afficher / Masquer l'Island",
+        true,
+        None::<&str>,
+    )?;
     let settings = MenuItem::with_id(app, "settings", "Réglages", true, Some("CmdOrCtrl+,"))?;
-    let autostart = CheckMenuItem::with_id(app, "autostart", "Lancer au démarrage", true, autostart_enabled, None::<&str>)?;
+    let autostart = CheckMenuItem::with_id(
+        app,
+        "autostart",
+        "Lancer au démarrage",
+        true,
+        autostart_enabled,
+        None::<&str>,
+    )?;
+    *AUTOSTART_ITEM.lock() = Some(autostart.clone());
     let quit = MenuItem::with_id(app, "quit", "Quitter", true, None::<&str>)?;
     let menu = Menu::with_items(
         app,
-        &[&toggle, &settings, &PredefinedMenuItem::separator(app)?, &autostart, &PredefinedMenuItem::separator(app)?, &quit],
+        &[
+            &toggle,
+            &settings,
+            &PredefinedMenuItem::separator(app)?,
+            &autostart,
+            &PredefinedMenuItem::separator(app)?,
+            &quit,
+        ],
     )?;
 
     let mut builder = TrayIconBuilder::with_id("main")
@@ -29,7 +59,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             "autostart" => {
                 let launcher = app.autolaunch();
                 let enable = !launcher.is_enabled().unwrap_or(false);
-                let result = if enable { launcher.enable() } else { launcher.disable() };
+                let result = if enable {
+                    launcher.enable()
+                } else {
+                    launcher.disable()
+                };
                 if let Err(error) = result {
                     crate::logger::log(&format!("[Tray] Failed to set login settings: {error}"));
                 }
@@ -40,7 +74,11 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if let TrayIconEvent::DoubleClick { button: MouseButton::Left, .. } = event {
+            if let TrayIconEvent::DoubleClick {
+                button: MouseButton::Left,
+                ..
+            } = event
+            {
                 island::toggle_visibility(tray.app_handle(), "tray-doubleclick");
             }
         });

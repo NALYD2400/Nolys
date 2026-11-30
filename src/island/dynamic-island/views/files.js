@@ -44,7 +44,7 @@ export const filesView = {
                     const r = target.getBoundingClientRect();
                     const hit = moved && position.x >= r.left && position.x <= r.right && position.y >= r.top && position.y <= r.bottom;
                     target.classList.toggle('is-targeted', hit);
-                    if (hit) selectionAction = target.dataset.fileTarget;
+                    if (hit) selectionAction = target.getAttribute('data-file-target');
                 });
             } else if (payload.type === 'drop') {
                 this._fileDropAction = selectionAction;

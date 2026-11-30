@@ -122,6 +122,16 @@
     50% { opacity: 0.55; }
 }
 
+body.motion-sober .mic-view.is-running .mic-state-dot {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mic-view.is-running .mic-state-dot {
+        animation: none;
+    }
+}
+
 /* Retour coupé : les réglages restent accessibles mais passent au second plan. */
 .mic-view:not(.is-on) .mic-meter-card,
 .mic-view:not(.is-on) .mic-volume,
@@ -158,6 +168,10 @@
 .mic-icon-btn i {
     display: block;
     line-height: 1;
+}
+
+.mic-icon-btn .module-art {
+    --module-size: 17px;
 }
 
 .mic-icon-btn:hover {
@@ -464,12 +478,14 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
 }
 
 .mic-chip {
+    flex: 1 1 0;
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     gap: 5px;
     height: 28px;
     padding: 0 11px;
@@ -478,6 +494,7 @@
     background: rgba(255, 255, 255, 0.06);
     color: rgba(255, 255, 255, 0.75);
     font: 600 11px 'Inter', sans-serif;
+    white-space: nowrap;
     cursor: pointer;
     transition: background var(--motion-press) ease, color var(--motion-press) ease, transform var(--motion-press) ease, border-color var(--motion-press) ease;
 }

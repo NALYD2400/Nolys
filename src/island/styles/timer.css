@@ -34,6 +34,7 @@
 }
 
 .island-timer-header .menu-btn i { font-size: 14px; }
+.island-timer-header .menu-btn .module-art { --module-size: 19px; }
 body .island-timer-header .menu-btn:hover {
     background: rgba(255, 255, 255, 0.105);
     color: #fff;
@@ -41,7 +42,8 @@ body .island-timer-header .menu-btn:hover {
     text-shadow: none;
     box-shadow: none;
 }
-.island-timer-header .menu-btn:hover i { transform: none; }
+.island-timer-header .menu-btn:hover i,
+.island-timer-header .menu-btn:hover .module-art > img { transform: none; }
 body .island-timer-header .menu-btn:active { transform: scale(0.95); }
 
 /* Chrono / Minuteur : même langage que le sélecteur de latence du retour micro. */
@@ -121,12 +123,12 @@ body .island-timer-header .menu-btn:active { transform: scale(0.95); }
 }
 
 .timer-readout {
-    font-family: var(--font-mono, monospace);
+    font-family: 'Inter', sans-serif;
     font-size: 42px;
-    font-weight: 600;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1;
-    letter-spacing: 0;
+    letter-spacing: -0.02em;
     color: #fff;
 }
 
@@ -211,7 +213,7 @@ body .island-timer-header .menu-btn:active { transform: scale(0.95); }
     box-sizing: border-box;
 }
 .timer-select, .timer-duration-input { flex: 1; }
-.timer-select { border-color: transparent; background: transparent; padding-left: 0; }
+.timer-select { padding-right: 6px; cursor: pointer; }
 .timer-select option { color: #fff; background: #222; }
 .timer-small-btn {
     height: 26px;

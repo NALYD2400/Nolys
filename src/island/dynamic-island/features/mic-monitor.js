@@ -189,12 +189,12 @@ export const micMonitorMethods = {
         }
     },
 
-    /** Recopie la matière de la pilule (variables posées par ThemeService, pochette floutée). */
+    /** Les satellites héritent de la matière. Recopie le halo et la pochette de la pilule. */
     syncSatelliteTheme() {
         const source = this.el.querySelector('.island-bg-layer');
         for (const satellite of [this._micSatellite, this._timerSatellite, this._replaySatellite]) {
             if (!satellite) continue;
-            for (const name of ['--island-bg', '--island-blur', '--island-glow-size', '--island-glow-rgb', '--island-glow-opacity']) {
+            for (const name of ['--island-glow-size', '--island-glow-rgb', '--island-glow-opacity']) {
                 const value = this.el.style.getPropertyValue(name);
                 if (value) satellite.style.setProperty(name, value);
                 else satellite.style.removeProperty(name);
@@ -213,8 +213,9 @@ export const micMonitorMethods = {
     /** Le vumètre tourne tant que la vue micro ou la bulle sont visibles. */
     syncMicActivity() {
         const enabled = Boolean(this.micConfig.enabled);
+        const hidden = Boolean(this._windowHidden);
         const viewOpen = this.isExpanded && this.mode === 'mic';
-        const satelliteVisible = enabled && !this.isExpanded && localStorage.getItem('liquid_mic_satellite') !== 'false';
+        const satelliteVisible = enabled && !this.isExpanded && !hidden && localStorage.getItem('liquid_mic_satellite') !== 'false';
 
         if (this._micSatellite) {
             this._micSatellite.classList.toggle('is-visible', satelliteVisible);
@@ -222,7 +223,7 @@ export const micMonitorMethods = {
         }
         this.positionMicSatellite();
 
-        const wantLoop = enabled && (viewOpen || satelliteVisible);
+        const wantLoop = enabled && !hidden && (viewOpen || satelliteVisible);
         if (wantLoop && !this._micLoop) this.startMicLoop();
         if (!wantLoop && this._micLoop) this.stopMicLoop();
         if (!enabled) this.paintMicLevels({ inputLevel: 0, outputLevel: 0, gateOpen: false, voice: 0 });

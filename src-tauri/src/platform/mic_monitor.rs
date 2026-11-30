@@ -22,10 +22,11 @@ use windows::core::{GUID, HSTRING};
 use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
 use windows::Win32::Foundation::{CloseHandle, HANDLE, WAIT_OBJECT_0};
 use windows::Win32::Media::Audio::{
-    eCapture, eConsole, eRender, EDataFlow, IAudioCaptureClient, IAudioClient, IAudioRenderClient, IMMDevice,
-    IMMDeviceEnumerator, MMDeviceEnumerator, PKEY_AudioEndpoint_FormFactor, AUDCLNT_BUFFERFLAGS_SILENT, DEVICE_STATE_ACTIVE,
-    AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM, AUDCLNT_STREAMFLAGS_EVENTCALLBACK,
-    AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY, WAVEFORMATEX,
+    eCapture, eConsole, eRender, EDataFlow, IAudioCaptureClient, IAudioClient, IAudioRenderClient,
+    IMMDevice, IMMDeviceEnumerator, MMDeviceEnumerator, PKEY_AudioEndpoint_FormFactor,
+    AUDCLNT_BUFFERFLAGS_SILENT, AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM,
+    AUDCLNT_STREAMFLAGS_EVENTCALLBACK, AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+    DEVICE_STATE_ACTIVE, WAVEFORMATEX,
 };
 use windows::Win32::System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_ALL, STGM_READ};
 use windows::Win32::System::Threading::{CreateEventW, WaitForSingleObject};
@@ -81,13 +82,19 @@ impl Default for MonitorConfig {
 
 impl MonitorConfig {
     pub fn validate(&self) -> Result<(), String> {
-        if *self != self.clone().sanitized() { return Err("Réglages micro hors limites.".into()); }
+        if *self != self.clone().sanitized() {
+            return Err("Réglages micro hors limites.".into());
+        }
         Ok(())
     }
     fn sanitized(mut self) -> Self {
         self.volume = self.volume.min(200);
         self.balance = self.balance.clamp(-100, 100);
-        self.gate_threshold = if self.gate_threshold.is_finite() { self.gate_threshold.clamp(-80.0, -10.0) } else { -50.0 };
+        self.gate_threshold = if self.gate_threshold.is_finite() {
+            self.gate_threshold.clamp(-80.0, -10.0)
+        } else {
+            -50.0
+        };
         if !matches!(self.latency.as_str(), "low" | "normal" | "safe") {
             self.latency = "normal".into();
         }
@@ -264,10 +271,22 @@ pub fn status() -> MonitorStatus {
         config: monitor.config.lock().clone(),
         running,
         error: session.error,
-        input_level: if running { Meters::load(&monitor.meters.input) } else { 0.0 },
-        output_level: if running { Meters::load(&monitor.meters.output) } else { 0.0 },
+        input_level: if running {
+            Meters::load(&monitor.meters.input)
+        } else {
+            0.0
+        },
+        output_level: if running {
+            Meters::load(&monitor.meters.output)
+        } else {
+            0.0
+        },
         gate_open: running && monitor.meters.gate_open.load(Ordering::Relaxed),
-        voice: if running { Meters::load(&monitor.meters.voice) } else { 0.0 },
+        voice: if running {
+            Meters::load(&monitor.meters.voice)
+        } else {
+            0.0
+        },
         input_name: session.input_name,
         output_name: session.output_name,
         output_kind: session.output_kind,
@@ -289,12 +308,28 @@ pub fn set_config(config: MonitorConfig) -> MonitorStatus {
 pub fn restore_preferences(mut config: MonitorConfig) -> Result<(), String> {
     config.validate()?;
     config.enabled = false;
-    let path = monitor().path.lock().clone().ok_or("Réglages micro indisponibles.")?;
+    let path = monitor()
+        .path
+        .lock()
+        .clone()
+        .ok_or("Réglages micro indisponibles.")?;
     let temporary = path.with_extension("json.tmp");
-    std::fs::write(&temporary, serde_json::to_vec_pretty(&config).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    std::fs::write(
+        &temporary,
+        serde_json::to_vec_pretty(&config).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
     std::fs::rename(&temporary, &path).map_err(|e| e.to_string())?;
     apply(config, false);
     Ok(())
+}
+
+/// Relance le retour micro après l'échec d'une mise à jour s'il était activé.
+pub fn resume_after_update_failure() {
+    let config = monitor().config.lock().clone();
+    if config.enabled {
+        apply(config, false);
+    }
 }
 
 /// Arrêt propre à la fermeture de l'application (sans changer le réglage enregistré).
@@ -310,7 +345,9 @@ static APPLY: Mutex<()> = Mutex::new(());
 
 fn apply(config: MonitorConfig, persist: bool) {
     let _guard = APPLY.lock();
-    if config.enabled && crate::updater::is_shutting_down() { return; }
+    if config.enabled && crate::updater::is_shutting_down() {
+        return;
+    }
     let monitor = monitor();
     let previous = std::mem::replace(&mut *monitor.config.lock(), config.clone());
     *monitor.params.lock() = DspParams::from(&config);
@@ -345,7 +382,11 @@ fn stop_worker() {
 fn start_worker(config: MonitorConfig) {
     let monitor = monitor();
     let stop = Arc::new(AtomicBool::new(false));
-    let (params, meters, session) = (monitor.params.clone(), monitor.meters.clone(), monitor.session.clone());
+    let (params, meters, session) = (
+        monitor.params.clone(),
+        monitor.meters.clone(),
+        monitor.session.clone(),
+    );
     let thread_stop = stop.clone();
     let handle = std::thread::Builder::new()
         .name("mic-monitor".into())
@@ -437,24 +478,39 @@ fn run_session(
     stop: &AtomicBool,
 ) -> Result<Exit, String> {
     let enumerator: IMMDeviceEnumerator =
-        unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }.map_err(|e| format!("Audio indisponible ({e})"))?;
-    let (input, input_fallback) = open_device(&enumerator, &config.input_id, eCapture).ok_or("Micro introuvable")?;
-    let (output, output_fallback) = open_device(&enumerator, &config.output_id, eRender).ok_or("Sortie audio introuvable")?;
+        unsafe { CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL) }
+            .map_err(|e| format!("Audio indisponible ({e})"))?;
+    let (input, input_fallback) =
+        open_device(&enumerator, &config.input_id, eCapture).ok_or("Micro introuvable")?;
+    let (output, output_fallback) =
+        open_device(&enumerator, &config.output_id, eRender).ok_or("Sortie audio introuvable")?;
     // Périphérique de Windows suivi s'il n'y a pas de choix, ou si le choix est absent pour l'instant.
-    let input_default_id = (config.input_id.is_empty() || input_fallback).then(|| device_id(&input)).flatten();
-    let output_default_id = (config.output_id.is_empty() || output_fallback).then(|| device_id(&output)).flatten();
+    let input_default_id = (config.input_id.is_empty() || input_fallback)
+        .then(|| device_id(&input))
+        .flatten();
+    let output_default_id = (config.output_id.is_empty() || output_fallback)
+        .then(|| device_id(&output))
+        .flatten();
 
     unsafe {
         // --- Micro : en flottant 32 bits à 48 kHz, la fréquence de RNNoise. Windows convertit
         // un micro à 44,1 kHz (AUTOCONVERTPCM) : l'anti-bruit marche alors aussi.
-        let capture_client: IAudioClient = input.Activate(CLSCTX_ALL, None).map_err(|e| format!("Micro occupé ({e})"))?;
-        let mix = MixFormat(capture_client.GetMixFormat().map_err(|e| format!("Format du micro illisible ({e})"))?);
+        let capture_client: IAudioClient = input
+            .Activate(CLSCTX_ALL, None)
+            .map_err(|e| format!("Micro occupé ({e})"))?;
+        let mix = MixFormat(
+            capture_client
+                .GetMixFormat()
+                .map_err(|e| format!("Format du micro illisible ({e})"))?,
+        );
         let in_channels = (*mix.0).nChannels.max(1);
         let native_rate = (*mix.0).nSamplesPerSec;
         let init_capture = |client: &IAudioClient, rate: u32| {
             client.Initialize(
                 AUDCLNT_SHAREMODE_SHARED,
-                AUDCLNT_STREAMFLAGS_EVENTCALLBACK | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
+                AUDCLNT_STREAMFLAGS_EVENTCALLBACK
+                    | AUDCLNT_STREAMFLAGS_AUTOCONVERTPCM
+                    | AUDCLNT_STREAMFLAGS_SRC_DEFAULT_QUALITY,
                 200_000, // 20 ms
                 0,
                 &float_format(in_channels, rate),
@@ -465,18 +521,26 @@ fn run_session(
             Ok(()) => (capture_client, DENOISE_RATE),
             // Conversion refusée par le pilote : on reprend un client neuf à la fréquence du micro.
             Err(_) if native_rate != DENOISE_RATE => {
-                let client: IAudioClient = input.Activate(CLSCTX_ALL, None).map_err(|e| format!("Micro occupé ({e})"))?;
-                init_capture(&client, native_rate).map_err(|e| format!("Impossible d'ouvrir le micro ({e})"))?;
+                let client: IAudioClient = input
+                    .Activate(CLSCTX_ALL, None)
+                    .map_err(|e| format!("Micro occupé ({e})"))?;
+                init_capture(&client, native_rate)
+                    .map_err(|e| format!("Impossible d'ouvrir le micro ({e})"))?;
                 (client, native_rate)
             }
             Err(e) => return Err(format!("Impossible d'ouvrir le micro ({e})")),
         };
         let event = Event(CreateEventW(None, false, false, None).map_err(|e| e.to_string())?);
-        capture_client.SetEventHandle(event.0).map_err(|e| e.to_string())?;
-        let capture: IAudioCaptureClient = capture_client.GetService().map_err(|e| e.to_string())?;
+        capture_client
+            .SetEventHandle(event.0)
+            .map_err(|e| e.to_string())?;
+        let capture: IAudioCaptureClient =
+            capture_client.GetService().map_err(|e| e.to_string())?;
 
         // --- Casque : stéréo flottante à la fréquence du micro, Windows convertit si besoin.
-        let render_client: IAudioClient = output.Activate(CLSCTX_ALL, None).map_err(|e| format!("Sortie occupée ({e})"))?;
+        let render_client: IAudioClient = output
+            .Activate(CLSCTX_ALL, None)
+            .map_err(|e| format!("Sortie occupée ({e})"))?;
         let render_format = float_format(2, rate);
         render_client
             .Initialize(
@@ -490,9 +554,13 @@ fn run_session(
             .map_err(|e| format!("Impossible d'ouvrir la sortie ({e})"))?;
         let render: IAudioRenderClient = render_client.GetService().map_err(|e| e.to_string())?;
         let render_size = render_client.GetBufferSize().map_err(|e| e.to_string())?;
+        if render_size == 0 {
+            return Err("Tampon audio de sortie invalide.".into());
+        }
 
         let target = ((rate as u64 * config.latency_ms() as u64) / 1000) as u32;
-        let target = target.clamp(64, render_size / 2);
+        let max_prefill = (render_size / 2).max(1);
+        let target = target.clamp(64.min(max_prefill), max_prefill);
         // Pré-remplissage en silence : la sortie a de l'avance dès le départ.
         write_silence(&render, target)?;
 
@@ -505,7 +573,13 @@ fn run_session(
                 output_name: friendly_name(&output),
                 output_kind: form_factor(&output).into(),
                 sample_rate: rate,
-                latency_ms: config.latency_ms() + 10 + if config.denoise && rate == DENOISE_RATE { 10 } else { 0 },
+                latency_ms: config.latency_ms()
+                    + 10
+                    + if config.denoise && rate == DENOISE_RATE {
+                        10
+                    } else {
+                        0
+                    },
                 input_fallback,
                 output_fallback,
             };
@@ -540,10 +614,16 @@ fn run_session(
                 last_default_check = Instant::now();
                 let changed = |wanted: &Option<String>, flow| {
                     wanted.as_ref().is_some_and(|id| {
-                        enumerator.GetDefaultAudioEndpoint(flow, eConsole).ok().and_then(|d| device_id(&d)).as_ref() != Some(id)
+                        enumerator
+                            .GetDefaultAudioEndpoint(flow, eConsole)
+                            .ok()
+                            .and_then(|d| device_id(&d))
+                            .as_ref()
+                            != Some(id)
                     })
                 };
-                let back = |fallback: bool, id: &str| fallback && chosen_device(&enumerator, id).is_some();
+                let back =
+                    |fallback: bool, id: &str| fallback && chosen_device(&enumerator, id).is_some();
                 if changed(&input_default_id, eCapture)
                     || changed(&output_default_id, eRender)
                     || back(input_fallback, &config.input_id)
@@ -558,7 +638,13 @@ fn run_session(
             loop {
                 let packet = match capture.GetNextPacketSize() {
                     Ok(size) => size,
-                    Err(e) => return finish(&capture_client, &render_client, Err(format!("Micro déconnecté ({e})"))),
+                    Err(e) => {
+                        return finish(
+                            &capture_client,
+                            &render_client,
+                            Err(format!("Micro déconnecté ({e})")),
+                        )
+                    }
                 };
                 if packet == 0 {
                     break;
@@ -567,15 +653,26 @@ fn run_session(
                 let mut frames = 0u32;
                 let mut flags = 0u32;
                 if let Err(e) = capture.GetBuffer(&mut data, &mut frames, &mut flags, None, None) {
-                    return finish(&capture_client, &render_client, Err(format!("Lecture du micro impossible ({e})")));
+                    return finish(
+                        &capture_client,
+                        &render_client,
+                        Err(format!("Lecture du micro impossible ({e})")),
+                    );
                 }
                 let silent = flags & AUDCLNT_BUFFERFLAGS_SILENT.0 as u32 != 0 || data.is_null();
                 if silent {
                     mono.extend(std::iter::repeat_n(0.0, frames as usize));
                 } else {
-                    let samples = std::slice::from_raw_parts(data as *const f32, frames as usize * in_channels as usize);
+                    let samples = std::slice::from_raw_parts(
+                        data as *const f32,
+                        frames as usize * in_channels as usize,
+                    );
                     let scale = 1.0 / in_channels as f32;
-                    mono.extend(samples.chunks_exact(in_channels as usize).map(|frame| frame.iter().sum::<f32>() * scale));
+                    mono.extend(
+                        samples
+                            .chunks_exact(in_channels as usize)
+                            .map(|frame| frame.iter().sum::<f32>() * scale),
+                    );
                 }
                 let _ = capture.ReleaseBuffer(frames);
             }
@@ -588,7 +685,9 @@ fn run_session(
             dsp.process(&mono, &current, meters, &mut stereo);
 
             // Écrire dans la sortie en gardant le tampon proche de la cible.
-            let padding = render_client.GetCurrentPadding().map_err(|e| format!("Sortie déconnectée ({e})"));
+            let padding = render_client
+                .GetCurrentPadding()
+                .map_err(|e| format!("Sortie déconnectée ({e})"));
             let mut padding = match padding {
                 Ok(p) => p,
                 Err(e) => break Err(e),
@@ -609,7 +708,10 @@ fn run_session(
                 let skip = (frames_in - frames_out) as usize * 2;
                 match render.GetBuffer(frames_out) {
                     Ok(buffer) => {
-                        let out = std::slice::from_raw_parts_mut(buffer as *mut f32, frames_out as usize * 2);
+                        let out = std::slice::from_raw_parts_mut(
+                            buffer as *mut f32,
+                            frames_out as usize * 2,
+                        );
                         out.copy_from_slice(&stereo[skip..skip + out.len()]);
                         let _ = render.ReleaseBuffer(frames_out, 0);
                     }
@@ -624,7 +726,11 @@ fn run_session(
 /// Session audio propre au retour micro (le mélangeur de Windows l'affiche à part).
 const MONITOR_SESSION: GUID = GUID::from_u128(0x6e6f6c79_735f_6d69_635f_6d6f6e69746f);
 
-fn finish(capture: &IAudioClient, render: &IAudioClient, result: Result<Exit, String>) -> Result<Exit, String> {
+fn finish(
+    capture: &IAudioClient,
+    render: &IAudioClient,
+    result: Result<Exit, String>,
+) -> Result<Exit, String> {
     unsafe {
         let _ = capture.Stop();
         let _ = render.Stop();
@@ -637,8 +743,12 @@ unsafe fn write_silence(render: &IAudioRenderClient, frames: u32) -> Result<(), 
         return Ok(());
     }
     unsafe {
-        render.GetBuffer(frames).map_err(|e| format!("Sortie indisponible ({e})"))?;
-        render.ReleaseBuffer(frames, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32).map_err(|e| e.to_string())
+        render
+            .GetBuffer(frames)
+            .map_err(|e| format!("Sortie indisponible ({e})"))?;
+        render
+            .ReleaseBuffer(frames, AUDCLNT_BUFFERFLAGS_SILENT.0 as u32)
+            .map_err(|e| e.to_string())
     }
 }
 
@@ -725,7 +835,11 @@ impl Dsp {
             let level = sample.abs();
 
             // Porte : enveloppe rapide à l'attaque, lente à la retombée, avec maintien.
-            let coeff = if level > self.envelope { attack } else { release };
+            let coeff = if level > self.envelope {
+                attack
+            } else {
+                release
+            };
             self.envelope = coeff * self.envelope + (1.0 - coeff) * level;
             let target_gate = if !params.gate_enabled {
                 1.0
@@ -738,7 +852,11 @@ impl Dsp {
             } else {
                 0.0
             };
-            let speed = if target_gate > self.gate_gain { gate_open_speed } else { gate_close_speed };
+            let speed = if target_gate > self.gate_gain {
+                gate_open_speed
+            } else {
+                gate_close_speed
+            };
             self.gate_gain += (target_gate - self.gate_gain) * speed;
 
             self.gain += (params.gain - self.gain) * gain_speed;
@@ -753,14 +871,17 @@ impl Dsp {
         Meters::store(&meters.input, self.in_peak.min(1.0));
         Meters::store(&meters.output, self.out_peak.min(1.0));
         Meters::store(&meters.voice, self.voice);
-        meters.gate_open.store(self.gate_gain > 0.5, Ordering::Relaxed);
+        meters
+            .gate_open
+            .store(self.gate_gain > 0.5, Ordering::Relaxed);
     }
 
     /// RNNoise : même nombre d'échantillons en sortie qu'en entrée (10 ms de retard).
     fn denoise(&mut self, input: &[f32]) -> Vec<f32> {
         let state = self.denoiser.get_or_insert_with(|| {
             // Une trame de silence d'avance : la sortie ne manque jamais d'échantillons.
-            self.denoise_out.extend(std::iter::repeat_n(0.0, DENOISE_FRAME));
+            self.denoise_out
+                .extend(std::iter::repeat_n(0.0, DENOISE_FRAME));
             DenoiseState::new()
         });
         self.denoise_in.extend(input.iter().map(|s| s * 32_768.0));
@@ -768,9 +889,12 @@ impl Dsp {
             let frame: Vec<f32> = self.denoise_in.drain(..DENOISE_FRAME).collect();
             let vad = state.process_frame(&mut self.denoise_frame, &frame);
             self.voice = self.voice * 0.6 + vad * 0.4;
-            self.denoise_out.extend(self.denoise_frame.iter().map(|s| s / 32_768.0));
+            self.denoise_out
+                .extend(self.denoise_frame.iter().map(|s| s / 32_768.0));
         }
-        (0..input.len()).map(|_| self.denoise_out.pop_front().unwrap_or(0.0)).collect()
+        (0..input.len())
+            .map(|_| self.denoise_out.pop_front().unwrap_or(0.0))
+            .collect()
     }
 }
 
@@ -837,7 +961,11 @@ fn chosen_device(enumerator: &IMMDeviceEnumerator, id: &str) -> Option<IMMDevice
 }
 
 /// Le périphérique choisi, sinon celui de Windows. Le booléen indique ce repli.
-fn open_device(enumerator: &IMMDeviceEnumerator, id: &str, flow: EDataFlow) -> Option<(IMMDevice, bool)> {
+fn open_device(
+    enumerator: &IMMDeviceEnumerator,
+    id: &str,
+    flow: EDataFlow,
+) -> Option<(IMMDevice, bool)> {
     if let Some(device) = chosen_device(enumerator, id) {
         return Some((device, false));
     }
@@ -868,7 +996,17 @@ fn friendly_name(device: &IMMDevice) -> String {
 ///
 /// Beaucoup de casques USB se déclarent « haut-parleurs » : le nom tranche alors.
 fn form_factor(device: &IMMDevice) -> &'static str {
-    const HEADSET_WORDS: [&str; 9] = ["headset", "headphone", "casque", "écouteur", "ecouteur", "buds", "airpods", "earphone", "hands-free"];
+    const HEADSET_WORDS: [&str; 9] = [
+        "headset",
+        "headphone",
+        "casque",
+        "écouteur",
+        "ecouteur",
+        "buds",
+        "airpods",
+        "earphone",
+        "hands-free",
+    ];
     let name = friendly_name(device).to_lowercase();
     if HEADSET_WORDS.iter().any(|word| name.contains(word)) {
         return "headset";
@@ -900,7 +1038,13 @@ mod tests {
     #[ignore = "nécessite un micro et une sortie audio"]
     fn opens_real_devices() {
         let _guard = HARDWARE.lock();
-        let config = MonitorConfig { enabled: true, volume: 0, denoise: true, gate_enabled: true, ..Default::default() };
+        let config = MonitorConfig {
+            enabled: true,
+            volume: 0,
+            denoise: true,
+            gate_enabled: true,
+            ..Default::default()
+        };
         set_config(config);
         let mut max_level = 0f32;
         for _ in 0..30 {
@@ -908,7 +1052,10 @@ mod tests {
             max_level = max_level.max(status().input_level);
         }
         println!("niveau max du micro : {max_level}");
-        println!("visualiseur (sans le retour) : {:?}", crate::platform::audio::peak());
+        println!(
+            "visualiseur (sans le retour) : {:?}",
+            crate::platform::audio::peak()
+        );
         let status = status();
         shutdown();
         println!("{status:#?}");
@@ -921,7 +1068,12 @@ mod tests {
     #[ignore = "nécessite un micro et une sortie audio"]
     fn falls_back_when_chosen_device_is_missing() {
         let _guard = HARDWARE.lock();
-        let config = MonitorConfig { enabled: true, volume: 0, input_id: "{absent}".into(), ..Default::default() };
+        let config = MonitorConfig {
+            enabled: true,
+            volume: 0,
+            input_id: "{absent}".into(),
+            ..Default::default()
+        };
         set_config(config);
         std::thread::sleep(Duration::from_millis(1500));
         let status = status();

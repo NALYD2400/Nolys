@@ -1,0 +1,137 @@
+[
+  {
+    "mode": "menu",
+    "shown": {
+      "visible": true,
+      "ms": 179.39999999990687
+    },
+    "taskMs": 42.138999999999925,
+    "elapsedMs": 2003.1659999999647
+  },
+  {
+    "mode": "files",
+    "shown": {
+      "visible": true,
+      "ms": 181.79999999981374
+    },
+    "taskMs": 94.90299999999996,
+    "elapsedMs": 2001.1129999998047
+  },
+  {
+    "mode": "replay",
+    "shown": {
+      "visible": true,
+      "ms": 195.10000000009313
+    },
+    "taskMs": 49.5479999999997,
+    "elapsedMs": 2003.5469999997986
+  },
+  {
+    "mode": "control",
+    "shown": {
+      "visible": true,
+      "ms": 192.5
+    },
+    "taskMs": 50.60400000000031,
+    "elapsedMs": 2005.3680000000895
+  },
+  {
+    "mode": "music",
+    "shown": {
+      "visible": true,
+      "ms": 5.5
+    },
+    "taskMs": 154.48799999999974,
+    "elapsedMs": 2006.413000000066
+  },
+  {
+    "mode": "music-history",
+    "shown": {
+      "visible": true,
+      "ms": 183.29999999981374
+    },
+    "taskMs": 55.10099999999962,
+    "elapsedMs": 2005.4879999997866
+  },
+  {
+    "mode": "timer",
+    "shown": {
+      "visible": true,
+      "ms": 178.29999999981374
+    },
+    "taskMs": 45.31500000000044,
+    "elapsedMs": 2003.1060000001162
+  },
+  {
+    "mode": "mixer",
+    "shown": {
+      "visible": true,
+      "ms": 182.20000000018626
+    },
+    "taskMs": 47.7110000000005,
+    "elapsedMs": 2003.1090000002223
+  },
+  {
+    "mode": "mic",
+    "shown": {
+      "visible": true,
+      "ms": 180.5
+    },
+    "taskMs": 39.822000000000024,
+    "elapsedMs": 2012.4739999996564
+  },
+  {
+    "mode": "library",
+    "shown": {
+      "visible": true,
+      "ms": 189.60000000009313
+    },
+    "taskMs": 105.11900000000018,
+    "elapsedMs": 2002.8390000002219
+  },
+  {
+    "mode": "settings",
+    "shown": {
+      "visible": true,
+      "ms": 178.5
+    },
+    "taskMs": 106.03599999999958,
+    "elapsedMs": 2012.960000000021
+  },
+  {
+    "mode": "music-search",
+    "shown": {
+      "visible": true,
+      "ms": 182.39999999990687
+    },
+    "taskMs": 52.59099999999961,
+    "elapsedMs": 2010.41400000031
+  },
+  {
+    "mode": "network",
+    "shown": {
+      "visible": true,
+      "ms": 183.60000000009313
+    },
+    "taskMs": 80.55099999999982,
+    "elapsedMs": 2004.7309999999925
+  },
+  {
+    "mode": "context",
+    "shown": {
+      "visible": true,
+      "ms": 10.899999999906868
+    },
+    "taskMs": 134.84400000000107,
+    "elapsedMs": 2004.9399999998059
+  },
+  {
+    "mode": "notification",
+    "shown": {
+      "visible": true,
+      "ms": 180
+    },
+    "taskMs": 30.338999999999672,
+    "elapsedMs": 2009.574000000157
+  }
+]

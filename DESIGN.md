@@ -4,11 +4,13 @@
 
 Logo Orbite : deux courbes opposées en verre blanc nacré, ouverture diagonale, tuile bleu nuit et reflets bleus/violets. La forme validée est celle de gauche dans la comparaison avec la variante Island. Conserver son mouvement ; ne pas imposer une initiale N ou une capsule au centre.
 
-## Icônes des modules — 13 novembre 2026
+## Pictogrammes de l’interface — 30 novembre 2026
 
-Les modules et les raccourcis proposés utilisent des images générées par IA en verre blanc nacré sur fond transparent, sans tuile permanente. Elles sont partagées entre le menu, le clic droit, les réglages, le centre de contrôle et les états compacts. Explorateur et Réglages Windows réutilisent les images Fichiers et Réglages ; les choix personnels Dossier et Musique réutilisent également ces symboles. Le survol du grand menu révèle une surface translucide discrète ; les commandes personnelles conservent l’icône choisie. Les couleurs fonctionnelles, notamment le point rouge REC, restent présentes. Le logo Orbite de l’application reste inchangé.
+Les menus, les modules et les commandes partagent les SVG Lucide sur une grille de 24 unités avec trait arrondi. Le dessin hérite de la couleur du texte et du thème. Les commandes de transport et les favoris sélectionnés ont une silhouette pleine. Les icônes interactives répondent au survol et au focus clavier avec un mouvement bref inspiré ou adapté de Lucide Animated. Les modes Sobre et Économie, ainsi que la préférence de mouvement réduit de Windows, affichent les mêmes formes au repos.
 
-Les images à contours générées se trouvent dans `src/public/assets/modules/glass-outline/` ; la première série générée est conservée dans `src/public/assets/modules/glass/`. Les anciens PNG nacrés sont conservés dans `src/public/assets/modules/neutral/` et existent également dans le dossier personnel `icon/Nolys`. Aucune migration des préférences n’est nécessaire.
+Les choix enregistrés utilisent leurs clés historiques et les raccourcis automatiques affichent le visuel que Windows fournit. Le logo Orbite, les pochettes, les monogrammes et le point rouge REC gardent leurs fonctions propres. Les anciens dessins et polices sont disponibles dans les archives de marque. [SVG embarqués](src/public/assets/icons/lucide-shapes.css) · [Mouvements](src/public/assets/icons/lucide.css) · [Licences](src/public/assets/icons/LICENSES.md) · [Inventaire](docs/inventaire-icones-nolys.md)
+
+Le curseur Opacité applique une valeur commune à la capsule, aux bulles d’activité et au menu du clic droit. Les trois matériaux partagent leurs fonds avec l’aperçu. Le menu du clic droit reprend la couche de fond visible dans la capsule à son ouverture. [Matières partagées](src/shared/glass-tokens.css) · [Menu contextuel](src/island/dynamic-island/features/events.js#L383)
 
 ## Vérification
 

@@ -52,7 +52,9 @@ fn normalize(accelerator: &str) -> String {
     accelerator
         .split('+')
         .map(|part| match part.trim().to_lowercase().as_str() {
-            "commandorcontrol" | "cmdorctrl" | "cmdorcontrol" | "commandorctrl" => "CommandOrControl".to_string(),
+            "commandorcontrol" | "cmdorctrl" | "cmdorcontrol" | "commandorctrl" => {
+                "CommandOrControl".to_string()
+            }
             "control" | "ctrl" => "Control".to_string(),
             "option" | "altgr" => "Alt".to_string(),
             "super" | "meta" | "win" | "cmd" | "command" => "Super".to_string(),
@@ -67,7 +69,10 @@ fn run(app: &AppHandle, action: &str) {
     match action {
         "toggleVisibility" => island::toggle_visibility(app, "shortcut-toggle"),
         "layoutEdit" => {
-            let enabled = !app.state::<AppState>().layout_edit_mode.load(Ordering::SeqCst);
+            let enabled = !app
+                .state::<AppState>()
+                .layout_edit_mode
+                .load(Ordering::SeqCst);
             island::set_layout_edit_mode(app, enabled);
         }
         "openMusic" => open_mode(app, "music"),
@@ -77,9 +82,18 @@ fn run(app: &AppHandle, action: &str) {
         "openFiles" => open_mode(app, "files"),
         "openReplay" => open_mode(app, "replay"),
         "saveReplay" | "toggleReplay" | "toggleRecording" => {
-            let handle=app.clone();let action=match action {"saveReplay"=>"save","toggleReplay"=>"toggle-replay",_=>"toggle-record"};
-            tauri::async_runtime::spawn_blocking(move||{if let Err(error)=crate::replay::commands::perform(&handle,action){handle.state::<crate::replay::Store>().report(error);}});
-        },
+            let handle = app.clone();
+            let action = match action {
+                "saveReplay" => "save",
+                "toggleReplay" => "toggle-replay",
+                _ => "toggle-record",
+            };
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Err(error) = crate::replay::commands::perform(&handle, action) {
+                    handle.state::<crate::replay::Store>().report(error);
+                }
+            });
+        }
         // Les Réglages s'ouvrent dans l'Island ; un second appui les referme.
         "openSettings" => island::open_settings(app, true),
         "mediaToggle" => media_control(app.clone(), "toggle".into()),
@@ -95,7 +109,9 @@ fn run(app: &AppHandle, action: &str) {
 /// Ouvre un mode dans l'Island (lecteur, centre de contrôle, retour micro), en l'affichant d'abord si elle est masquée.
 fn open_mode(app: &AppHandle, mode: &str) {
     if mode == "files" {
-        if let Some(window) = island::window(app) { let _ = window.set_focus(); }
+        if let Some(window) = island::window(app) {
+            let _ = window.set_focus();
+        }
     }
     if let Some(hwnd) = island::window(app).and_then(|window| window.hwnd().ok()) {
         if !platform::window::is_visible(hwnd) {
@@ -109,7 +125,9 @@ fn open_mode(app: &AppHandle, mode: &str) {
 /// Les anciens sont retirés d'abord : changer une combinaison ne laisse aucun doublon actif.
 pub fn register_all(app: &AppHandle, bindings: &[Binding]) -> Vec<Conflict> {
     // L'instance de test peut coexister avec Nolys installé sans prendre ses raccourcis.
-    if crate::isolated_dev() { return Vec::new(); }
+    if crate::isolated_dev() {
+        return Vec::new();
+    }
     let shortcuts = app.global_shortcut();
     if let Err(error) = shortcuts.unregister_all() {
         crate::logger::log(&format!("[Shortcut] Failed to clear hotkeys: {error}"));
@@ -142,8 +160,14 @@ pub fn register_all(app: &AppHandle, bindings: &[Binding]) -> Vec<Conflict> {
         match result {
             Ok(()) => {}
             Err(error) => {
-                crate::logger::log(&format!("[Shortcut] Failed to register {} ({accelerator}): {error}", binding.action));
-                conflicts.push(conflict(binding, "déjà utilisée par Windows, une autre application ou une autre action"));
+                crate::logger::log(&format!(
+                    "[Shortcut] Failed to register {} ({accelerator}): {error}",
+                    binding.action
+                ));
+                conflicts.push(conflict(
+                    binding,
+                    "déjà utilisée par Windows, une autre application ou une autre action",
+                ));
             }
         }
     }
@@ -165,14 +189,31 @@ mod tests {
     #[test]
     fn normalize_maps_electron_names() {
         assert_eq!(normalize("Ctrl+Alt+K"), "Control+Alt+K");
-        assert_eq!(normalize("CommandOrControl+Shift+1"), "CommandOrControl+Shift+1");
+        assert_eq!(
+            normalize("CommandOrControl+Shift+1"),
+            "CommandOrControl+Shift+1"
+        );
         assert_eq!(normalize("Meta+F9"), "Super+F9");
     }
 
     #[test]
     fn default_accelerators_parse() {
-        for accelerator in ["Alt+I", "Ctrl+Alt+M", "Ctrl+Alt+1", "Ctrl+Alt+4", "Ctrl+Alt+P", "Ctrl+Alt+K", "Ctrl+Alt+J", "Ctrl+Alt+L", "Ctrl+Alt+S", "F9"] {
-            assert!(normalize(accelerator).parse::<Shortcut>().is_ok(), "{accelerator} doit être lisible");
+        for accelerator in [
+            "Alt+I",
+            "Ctrl+Alt+M",
+            "Ctrl+Alt+1",
+            "Ctrl+Alt+4",
+            "Ctrl+Alt+P",
+            "Ctrl+Alt+K",
+            "Ctrl+Alt+J",
+            "Ctrl+Alt+L",
+            "Ctrl+Alt+S",
+            "F9",
+        ] {
+            assert!(
+                normalize(accelerator).parse::<Shortcut>().is_ok(),
+                "{accelerator} doit être lisible"
+            );
         }
     }
 

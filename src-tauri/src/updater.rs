@@ -355,25 +355,25 @@ pub async fn prepare_shutdown(app: &AppHandle) -> Result<SuspendedServices, Stri
         );
     }
     let wallpaper = app.state::<AppState>().wallpaper.clone();
-    if wallpaper.is_enabled() {
-        if tauri::async_runtime::spawn_blocking(move || wallpaper.restore_original())
+    if wallpaper.is_enabled()
+        && tauri::async_runtime::spawn_blocking(move || wallpaper.restore_original())
             .await
             .is_err()
-        {
-            resume_after_failed_install(app, suspended);
-            return Err("La restauration du bureau n’a pas pu se terminer.".into());
-        }
+    {
+        resume_after_failed_install(app, suspended);
+        return Err("La restauration du bureau n’a pas pu se terminer.".into());
     }
     Ok(suspended)
 }
 
 fn resume_after_failed_install(app: &AppHandle, suspended: SuspendedServices) {
+    SHUTDOWN_ACTIVE.store(false, Ordering::Release);
     app.state::<crate::files::Store>()
         .resume_after_update_failure(suspended.files_enabled);
     app.state::<crate::replay::Store>()
         .resume_after_update_failure();
     app.state::<AppState>().wallpaper.resume_updates();
-    SHUTDOWN_ACTIVE.store(false, Ordering::Release);
+    crate::platform::mic_monitor::resume_after_update_failure();
 }
 
 #[cfg(test)]

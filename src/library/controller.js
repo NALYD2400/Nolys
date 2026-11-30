@@ -13,7 +13,7 @@ const VIEWS = ['all', 'favorites', 'queue'];
  * progression au lieu de relancer un second import (« Un import est déjà en cours »).
  * phase : pick (sélecteur Windows ouvert), scan, read, save ; vide quand rien ne tourne.
  */
-const importJob = { phase: '', done: 0, total: 0, cancelPending: false, result: null, error: '', listeners: new Set(), listening: null };
+const importJob = { phase: '', done: 0, total: 0, cancelPending: false, result: null, error: '', pendingFinish: false, listeners: new Set(), listening: null };
 const notifyImport = () => importJob.listeners.forEach(listener => listener());
 
 async function startImport(player, kind) {
@@ -23,7 +23,7 @@ async function startImport(player, kind) {
         Object.assign(importJob, progress);
         notifyImport();
     }).catch(() => { importJob.listening = null; });
-    Object.assign(importJob, { phase: 'pick', done: 0, total: 0, cancelPending: false, result: null, error: '' });
+    Object.assign(importJob, { phase: 'pick', done: 0, total: 0, cancelPending: false, result: null, error: '', pendingFinish: false });
     notifyImport();
     try {
         await importJob.listening;
@@ -35,6 +35,7 @@ async function startImport(player, kind) {
     } finally {
         importJob.phase = '';
         importJob.cancelPending = false;
+        importJob.pendingFinish = true;
         notifyImport();
     }
 }
@@ -43,14 +44,14 @@ const IMPORT_LABELS = { pick: 'Choisissez votre musique dans la fenêtre Windows
 
 /** Ouverture fluide dès la première fois (voir warmPanel). */
 export function warmLibrary(player) {
-    warmPanel(host => mountLibrary(host, { player }));
+    warmPanel(host => mountLibrary(host, { player, warm: true }));
 }
 
 /**
  * Vue Bibliothèque montée dans l’Island (shadow DOM : ses styles ne débordent pas).
  * La collection et la lecture viennent directement du lecteur local de l’Island.
  */
-export function mountLibrary(host, { player, savedState = {}, ready = Promise.resolve(), onBack = () => {}, onClose = () => {} }) {
+export function mountLibrary(host, { player, savedState = {}, warm = false, ready = Promise.resolve(), onBack = () => {}, onClose = () => {} }) {
     const panel = createPanel(host, shellMarkup);
     const { root, $, on, toast, openMenu, closeMenu } = panel;
 
@@ -323,13 +324,18 @@ export function mountLibrary(host, { player, savedState = {}, ready = Promise.re
             cancel.textContent = importJob.cancelPending ? 'Annulation…' : 'Annuler';
             if (importJob.cancelPending) $('#progress-label').textContent = 'Annulation après le fichier en cours…';
         }
-        if (importWasRunning && !running) finishImport();
+        if (!running && (importWasRunning || importJob.pendingFinish)) {
+            importJob.pendingFinish = false;
+            finishImport();
+        }
         if (restoreFocus) panel.focus();
         importWasRunning = running;
     }
 
     function finishImport() {
         const { result, error } = importJob;
+        importJob.result = null;
+        importJob.error = '';
         if (error) { toast(error, true); return; }
         if (!result) return;
         if (result.cancelled) { toast('Import annulé. La bibliothèque a été conservée.'); return; }
@@ -577,7 +583,7 @@ export function mountLibrary(host, { player, savedState = {}, ready = Promise.re
     importWasRunning = Boolean(importJob.phase);
     renderImport();
     panel.focus();
-    if (!player.library.tracks.length) player.reload().catch(error => { state.loadError = errorText(error); renderRecovery(); toast(`Impossible d’ouvrir la bibliothèque : ${errorText(error)}`, true); });
+    if (!warm && !player.library.tracks.length) player.reload().catch(error => { state.loadError = errorText(error); renderRecovery(); toast(`Impossible d’ouvrir la bibliothèque : ${errorText(error)}`, true); });
 
     return {
         /** Ce qui survit à une fermeture : vue, recherche et tri. */

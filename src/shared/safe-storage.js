@@ -1,7 +1,15 @@
 export const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 
-/** Preserve damaged values before repairing them, so a bad preference never prevents startup. */
-export function readJSON(key, fallback, validate = () => true, storage = globalThis.localStorage) {
+/**
+ * Preserve damaged values before repairing them, so a bad preference never prevents startup.
+ * @template T
+ * @param {string} key
+ * @param {T} fallback
+ * @param {(value: any) => unknown} [validate]
+ * @param {Storage} [storage]
+ * @returns {T}
+ */
+export function readJSON(key, fallback, validate = (_value) => true, storage = globalThis.localStorage) {
     let raw;
     try {
         raw = storage?.getItem(key);

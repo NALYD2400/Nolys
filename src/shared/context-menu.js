@@ -5,7 +5,7 @@ export function isTextInputEvent(event) {
     // La cible est l'hôte à l'extérieur d'un shadow DOM ; le chemin garde le champ réel.
     return event.composedPath().some(target => target instanceof Element
         && (target.matches('textarea, [contenteditable]:not([contenteditable="false"])')
-            || (target.localName === 'input' && !nonTextInputTypes.has(target.type))));
+            || (target instanceof HTMLInputElement && !nonTextInputTypes.has(target.type))));
 }
 
 /** Coupe le menu du navigateur intégré, en gardant copier/coller dans les champs. */

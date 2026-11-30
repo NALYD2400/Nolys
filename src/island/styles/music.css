@@ -94,14 +94,25 @@
     transition: transform var(--motion-press) ease;
 }
 
+.island-action-btn .module-art {
+    --module-size: 20px;
+}
+
+.island-action-btn .module-art > img {
+    opacity: 0.78;
+    transition: opacity 0.18s ease-out, filter 0.18s ease-out, transform var(--motion-press) ease;
+}
+
 .island-action-btn:hover {
     color: #fff;
     transform: translateY(-2px) scale(1.05);
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
-.island-action-btn:hover i {
+.island-action-btn:hover i,
+.island-action-btn:hover .module-art > img {
     transform: scale(1.15);
+    opacity: 1;
 }
 
 .island-action-btn:active {
@@ -148,6 +159,12 @@
     box-shadow: 0 4px 15px rgba(255, 214, 10, 0.12);
 }
 
+.island-action-btn.music-favorite-btn.is-favorite .module-art > img,
+.island-action-btn.music-favorite-btn:hover .module-art > img {
+    opacity: 1;
+    filter: sepia(1) saturate(6.5) hue-rotate(4deg) brightness(1.16) drop-shadow(0 0 6px rgba(255, 214, 10, 0.7));
+}
+
 .island-action-btn.music-favorite-btn.is-favorite:hover {
     background: rgba(255, 214, 10, 0.22);
     border-color: rgba(255, 214, 10, 0.55);
@@ -189,6 +206,14 @@
 .music-action-cluster .island-action-btn i {
     font-size: 14px;
     color: inherit;
+}
+
+.music-action-cluster .island-action-btn .module-art {
+    --module-size: 19px;
+}
+
+.music-action-cluster .island-action-btn:hover .module-art > img {
+    transform: none;
 }
 
 body .music-action-cluster .island-action-btn:hover {
@@ -336,15 +361,15 @@ body .music-action-cluster .island-action-btn:active {
 /* Titre trop long : défilement aller-retour avec pauses, bords fondus (features : setupTitleMarquee). */
 .track-title.is-marquee {
     text-overflow: clip;
-    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
-    mask-image: linear-gradient(90deg, transparent 0, #000 10px, #000 calc(100% - 14px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 5px, #000 calc(100% - 14px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 5px, #000 calc(100% - 14px), transparent 100%);
 }
 
 /* Défilement en boucle (helpers/marquee.js) : le titre et sa copie avancent ensemble,
  * la piste revient à zéro pile quand la copie a pris la place de l'original. */
 .marquee-track {
     display: inline-flex;
-    padding-left: 4px;
+    padding-left: 5px;
     animation: titleLoop var(--marquee-duration, 10s) linear 1.2s infinite;
 }
 
@@ -529,6 +554,16 @@ body.motion-sober .marquee-track {
 
 .progress-bar:hover, .progress-bar.active {
     background: rgba(255, 255, 255, 0.25);
+}
+
+.progress-bar:focus-visible {
+    outline: 2px solid rgba(255, 255, 255, 0.85);
+    outline-offset: 4px;
+}
+
+.current-app-volume-slider:focus-visible {
+    outline: 2px solid var(--neon-primary, #d49460);
+    outline-offset: 4px;
 }
 
 .progress-fill {
@@ -861,6 +896,11 @@ body.eco-mode .music-viz-canvas {
     filter: drop-shadow(0 0 6px rgba(var(--neon-primary-rgb), 0.55));
 }
 
+.music-search-field > .module-art {
+    --module-size: 20px;
+    filter: drop-shadow(0 0 6px rgba(var(--neon-primary-rgb), 0.45));
+}
+
 #music-search-input {
     flex: 1;
     min-width: 0;
@@ -879,10 +919,10 @@ body.eco-mode .music-viz-canvas {
 #music-search-submit {
     width: 30px;
     height: 30px;
-    border: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
     border-radius: 10px;
-    background: rgba(var(--neon-primary-rgb), 0.18);
-    color: var(--neon-primary);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -891,7 +931,8 @@ body.eco-mode .music-viz-canvas {
 }
 
 #music-search-submit:hover {
-    background: rgba(var(--neon-primary-rgb), 0.28);
+    background: rgba(var(--neon-primary-rgb), 0.34);
+    border-color: rgba(var(--neon-primary-rgb), 0.55);
     transform: scale(1.04);
 }
 
@@ -1079,49 +1120,5 @@ body.eco-mode .music-viz-canvas {
     50% {
         height: 100%;
     }
-}
-
-/* ---------------------------------------------------------------- Boutons en verre
- * Actif quand features/glass.js a enregistré les boutons (classe .glass-controls).
- * Le matériau, le reflet et l'élasticité au clic viennent du SDK Liquid Glass :
- * on retire ici les fonds, bordures et zooms CSS qui feraient doublon. */
-#dynamic-island.glass-controls .control-btn-music,
-#dynamic-island.glass-controls .music-action-cluster.lg-surface {
-    background-color: transparent;
-    /* Lueur sous le pointeur du SDK, écrasée sinon par le raccourci `background` des règles ci-dessus. */
-    background-image: radial-gradient(
-        var(--lg-glow-size, 64px) circle at var(--lg-glow-x, 50%) var(--lg-glow-y, 50%),
-        color-mix(in srgb, var(--lg-glow-color, rgb(255 255 255 / 0.16)) calc(var(--lg-glow, 0) * 100%), transparent),
-        transparent
-    );
-    border: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-}
-
-#dynamic-island.glass-controls .control-btn-music {
-    color: #fff;
-    transition: color var(--motion-press) ease;
-}
-
-#dynamic-island.glass-controls .control-btn-music:hover {
-    transform: none;
-    color: #fff;
-}
-
-/* Précédent / suivant sans bulle au repos : icônes un peu plus grandes pour garder du poids. */
-#dynamic-island.glass-controls .control-btn-music:not(.play-btn) {
-    font-size: 20px;
-}
-
-#dynamic-island.glass-controls .control-btn-music i {
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35));
-}
-
-/* Le SDK masque une surface tant que sa forme n'est pas mesurée (une image) :
- * pour les boutons qui prennent le verre au survol, l'icône ne doit pas clignoter. */
-#dynamic-island.glass-controls .control-btn-music.lg-surface {
-    visibility: visible;
 }
 

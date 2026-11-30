@@ -3,6 +3,7 @@ import { TimerState, TIMER_STATE_KEY, MAX_TIMERS, parseTimerInput, formatTimerPr
 import { SoundService } from '../../../services/SoundService.js';
 import { escapeHtml } from '../helpers/format.js';
 import { readJSON } from '../../../shared/safe-storage.js';
+import { renderModuleArtwork } from '../../../shared/module-art.js';
 
 const PRESETS_KEY = 'liquid_timer_presets';
 const DEFAULT_PRESETS = [60, 300, 600, 1500];
@@ -77,7 +78,7 @@ export const timerView = {
                         <button type="button" data-timer-action="stopwatch" aria-pressed="${!countdown}" class="${countdown ? '' : 'on'}">Chrono</button>
                         <button type="button" data-timer-action="countdown" aria-pressed="${countdown}" class="${countdown ? 'on' : ''}">Minuteurs</button>
                     </div>
-                    <button type="button" class="island-action-btn menu-btn" data-island-action="setMode" data-arg="menu" title="Menu des modules" aria-label="Menu des modules"><i class="ph ph-squares-four"></i></button>
+                    <button type="button" class="island-action-btn menu-btn" data-island-action="setMode" data-arg="menu" title="Menu des modules" aria-label="Menu des modules">${renderModuleArtwork('menu')}</button>
                 </div>
                 ${countdown ? `<div class="timer-management">
                     <div class="timer-selector-row">

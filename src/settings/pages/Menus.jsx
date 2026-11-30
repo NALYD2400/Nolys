@@ -5,7 +5,7 @@ import { MENU_ACTIONS, MAX_MENU_ITEMS, menuEntry, sanitizeMenus, SHORTCUT_ICONS 
 import { SHORTCUT_PRESETS } from '../state/presets.js';
 
 const WINDOWS_SHORTCUTS = Object.entries(SHORTCUT_PRESETS).filter(([, preset]) => preset.cmd && !preset.cmd.startsWith('liquid:'));
-const EMPTY_DRAFT = { kind: '', name: '', cmd: '', icon: SHORTCUT_ICONS[0] };
+const EMPTY_DRAFT = { kind: '', name: '', cmd: '', icon: SHORTCUT_ICONS[0], preferIcon: false };
 
 export default function Menus({ store }) {
     const { settings, update } = store;
@@ -42,8 +42,8 @@ export default function Menus({ store }) {
         setError('');
         if (kind.startsWith('windows:')) {
             const preset = SHORTCUT_PRESETS[kind.slice(8)];
-            setDraft({ kind, name: preset.name, cmd: preset.cmd, icon: 'ph-app-window' });
-        } else setDraft({ ...EMPTY_DRAFT, kind, preferIcon: kind === 'custom' });
+            setDraft({ kind, name: preset.name, cmd: preset.cmd, icon: 'ph-app-window', preferIcon: false });
+        } else setDraft({ ...EMPTY_DRAFT, kind });
     };
     const save = event => {
         event.preventDefault();
@@ -115,8 +115,11 @@ export default function Menus({ store }) {
                             <label>Application, dossier ou lien<input className="text-input" maxLength={2048} value={draft.cmd} placeholder="C:\…\app.exe ou https://…"
                                 onChange={event => setDraft({ ...draft, cmd: event.target.value })} /></label>
                             <div className="menu-editor-icons" role="group" aria-label="Icône du raccourci">
+                                <button type="button" className="menu-editor-button menu-editor-auto" aria-pressed={!draft.preferIcon}
+                                    title="Utiliser l’icône Windows de l’application ou du raccourci"
+                                    onClick={() => setDraft({ ...draft, preferIcon: false })}>Automatique</button>
                                 {SHORTCUT_ICONS.map((icon, index) => <button type="button" key={icon} className="menu-editor-button" aria-label={['Lien', 'Dossier', 'Site web', 'Application', 'Favori', 'Jeu', 'Code', 'Musique'][index]}
-                                    aria-pressed={draft.icon === icon} onClick={() => setDraft({ ...draft, icon, preferIcon: true })}><ModuleArtwork id="custom-choice" selectedIcon={icon} /></button>)}
+                                    aria-pressed={Boolean(draft.preferIcon) && draft.icon === icon} onClick={() => setDraft({ ...draft, icon, preferIcon: true })}><ModuleArtwork id="custom-choice" selectedIcon={icon} /></button>)}
                             </div>
                             <p className="card-footer">Chemin complet vers un programme, un fichier ou un dossier, adresse https:// ou protocole d’application (spotify:, ms-settings:…).</p>
                         </div>

@@ -1,13 +1,13 @@
 // Pictogrammes locaux partagés par l'Island et les réglages.
 // Les raccourcis personnels conservent le symbole choisi dans leurs préférences.
 const icons = {
-    files: 'folder', replay: 'arrow-counter-clockwise', control: 'sliders',
+    files: 'tray-arrow-down', replay: 'film-strip', control: 'toggle-left',
     music: 'music-notes', 'music-history': 'clock-counter-clockwise',
-    timer: 'timer', mixer: 'sliders-horizontal', mic: 'microphone',
+    timer: 'timer', network: 'globe-stand', mixer: 'faders', mic: 'microphone',
     library: 'books', settings: 'gear-six', menu: 'squares-four',
     taskmgr: 'chart-bar', calc: 'calculator', terminal: 'terminal-window',
     notepad: 'notebook', paint: 'paint-brush', snipping: 'scissors',
-    'music-search': 'magnifying-glass', explorer: 'folder', 'windows-settings': 'gear-six',
+    'music-search': 'magnifying-glass', explorer: 'folder', 'windows-settings': 'app-window',
     layout: 'arrows-out-cardinal', exit: 'power', 'customize-menu': 'pencil-simple',
     link: 'arrow-square-out', globe: 'globe', app: 'app-window', star: 'star',
     game: 'game-controller', code: 'code',
@@ -22,7 +22,7 @@ const shortcutIcons = {
     'ph-app-window': 'app', 'ph-star': 'star', 'ph-game-controller': 'game',
     'ph-code': 'code', 'ph-music-notes': 'music',
 };
-const glassSymbols = new Set(Object.keys(icons));
+
 
 export function moduleArtworkId(id, command = '') {
     if (Object.hasOwn(icons, id)) return id;
@@ -37,12 +37,11 @@ export function moduleArtwork(id, command, selectedIcon, preferIcon = false) {
         ? shortcutIcons[selectedIcon] : null;
     const key = (preferIcon && chosen) || moduleArtworkId(id, command) || chosen;
     if (!key) return null;
-    const symbol = key === 'explorer' ? 'files' : key === 'windows-settings' ? 'settings' : key;
-    return { icon: `ph-${icons[key]}`, src: glassSymbols.has(symbol) ? `/assets/modules/glass-outline/${symbol}.png` : null };
+    return { icon: `ph-${icons[key]}` };
 }
 
 export function renderModuleArtwork(id, command, selectedIcon, preferIcon) {
     const art = moduleArtwork(id, command, selectedIcon, preferIcon);
     if (!art) return '';
-    return `<div class="module-art" aria-hidden="true">${art.src ? `<img src="${art.src}" alt="" draggable="false">` : `<i class="ph ${art.icon}"></i>`}</div>`;
+    return `<div class="module-art" aria-hidden="true"><i class="ph ${art.icon}"></i></div>`;
 }

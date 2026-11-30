@@ -145,7 +145,7 @@ const assert = require('node:assert/strict');
         assert.equal(await page.locator('.timer-name-input').inputValue(), 'Restauré');
         assert.equal(await page.locator('.timer-readout').textContent(), '00:15');
         // Le bouton délégué du menu doit traverser le gestionnaire local du chrono.
-        await page.locator('.menu-btn i').click();
+        await page.locator('.menu-btn').click();
         await page.waitForFunction(() => window.island.mode === 'menu' && !window.island._transitionInProgress, null, { timeout: 2000 });
         assert.equal(await page.evaluate(() => window.island.isExpanded), true);
         await open();

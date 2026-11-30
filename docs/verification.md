@@ -3,8 +3,9 @@
 Prérequis : Windows avec outils C++ de Visual Studio, Rust stable et Node.js 24 ; dépendances installées avec `npm ci`. Les scripts utilisent les lockfiles existants et n’installent aucun paquet applicatif.
 
 ```powershell
-npm run check         # Tests JS + compilation Vite + tests Rust, arrêt au premier échec
+npm run check         # Tests JS + vérification TypeScript + compilation Vite + tests Rust, arrêt au premier échec
 npm test              # Seulement les tests JS purs
+npm run typecheck     # Vérification statique TypeScript (checkJs) sur src/
 node tools/verify.mjs --ui --rust
 npm run check:audit   # npm + RustSec ; accès réseau nécessaire pour les bases d’avis
 ```

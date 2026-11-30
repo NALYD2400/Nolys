@@ -2,8 +2,8 @@
 
 use windows::core::HSTRING;
 use windows::Win32::System::Registry::{
-    RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD, RRF_RT_REG_EXPAND_SZ,
-    RRF_RT_REG_SZ,
+    RegGetValueW, RegSetKeyValueW, HKEY_CURRENT_USER, REG_DWORD, RRF_RT_REG_DWORD,
+    RRF_RT_REG_EXPAND_SZ, RRF_RT_REG_SZ,
 };
 
 pub fn read_string(subkey: &str, value: &str) -> Option<String> {
@@ -11,7 +11,17 @@ pub fn read_string(subkey: &str, value: &str) -> Option<String> {
     unsafe {
         let mut size = 0u32;
         let flags = RRF_RT_REG_SZ | RRF_RT_REG_EXPAND_SZ;
-        RegGetValueW(HKEY_CURRENT_USER, &subkey, &value, flags, None, None, Some(&mut size)).ok().ok()?;
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &subkey,
+            &value,
+            flags,
+            None,
+            None,
+            Some(&mut size),
+        )
+        .ok()
+        .ok()?;
         let mut buffer = vec![0u16; (size as usize / 2) + 1];
         RegGetValueW(
             HKEY_CURRENT_USER,

@@ -41,6 +41,7 @@ function islandFor(t, mode = 'music', isExpanded = false) {
         sizeModuleMenu: noop,
         renderMixer() { this.content.innerHTML = 'mixer'; },
         renderControl() { this.content.innerHTML = 'control'; },
+        renderSettings() { this.content.innerHTML = 'settings'; },
     };
     island.renderContent();
     return island;
@@ -212,4 +213,37 @@ test('activer Focus pendant le remplacement dune alerte restaure le panneau pré
     assert.equal(island.mode, 'menu');
     assert.equal(island.isExpanded, true);
     assert.equal(island.notifTimeout, null);
+});
+
+test('ouvrir Fichiers nettoie le centre de contrôle, ses intervalles et les vues précédentes', t => {
+    const island = islandFor(t, 'control', true);
+    let controlCleaned = false;
+    let sliderCleaned = false;
+    let settingsLeft = false;
+    let filesRendered = false;
+    let micSynced = false;
+    island._controlCleanup = () => { controlCleaned = true; };
+    island._controlSliderCleanup = () => { sliderCleaned = true; };
+    island.statsInterval = setInterval(() => {}, 2000);
+    island.leaveSettings = () => { settingsLeft = true; };
+    island.renderFiles = () => { filesRendered = true; };
+    island.syncMicActivity = () => { micSynced = true; };
+    island.mode = 'files';
+    island.renderContent();
+    assert.equal(controlCleaned, true);
+    assert.equal(sliderCleaned, true);
+    assert.equal(island.statsInterval, null);
+    assert.equal(settingsLeft, true);
+    assert.equal(filesRendered, true);
+    assert.equal(micSynced, true);
+    assert.equal(island.content.innerHTML, '');
+});
+
+test('une alerte entrante ne ferme pas les Réglages ouverts', async t => {
+    const island = islandFor(t, 'settings', true);
+    island.showNotification('Raccourci indisponible', 'Déjà utilisé');
+    await advance(t, 400);
+    assert.equal(island.mode, 'settings');
+    assert.equal(island.isExpanded, true);
+    assert.equal(island._notificationRequest, undefined);
 });

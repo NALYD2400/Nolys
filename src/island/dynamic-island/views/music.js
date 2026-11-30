@@ -3,6 +3,9 @@ import { applyLoopMarquee } from '../helpers/marquee.js';
 import { escapeHtml, formatTime } from '../helpers/format.js';
 import { APP_LOGO_ART, getDisplayMediaArt, getFallbackIcon, getRawDisplayMediaArt, coverBlurPx, getServiceArtStyle, shouldPreferServiceIcon } from '../helpers/media-art.js';
 import { getMusicHistoryKey } from '../helpers/music-search.js';
+import { offlineArt } from '../../../shared/privacy.js';
+import { readRecord } from '../../../shared/safe-storage.js';
+import { renderModuleArtwork } from '../../../shared/module-art.js';
 
 export const musicView = {
     renderMusic() {
@@ -64,19 +67,19 @@ export const musicView = {
         }
 
         const menuBtn = `
-          <button class="island-action-btn menu-btn" data-island-action="setMode" data-arg="menu" title="Menu des modules">
-            <i class="ph ph-squares-four"></i>
+          <button class="island-action-btn menu-btn" data-island-action="setMode" data-arg="menu" title="Menu des modules" aria-label="Menu des modules">
+            ${renderModuleArtwork('menu')}
           </button>`;
 
         const favoriteBtn = `
-          <button class="island-action-btn music-favorite-btn ${isFavorite ? 'is-favorite' : ''}" data-island-action="toggleCurrentMusicFavorite" title="${isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}">
-            <i class="${isFavorite ? 'ph-fill' : 'ph'} ph-star"></i>
+          <button class="island-action-btn music-favorite-btn ${isFavorite ? 'is-favorite' : ''}" data-island-action="toggleCurrentMusicFavorite" title="${isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}" aria-label="${isFavorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}">
+            ${renderModuleArtwork('star')}
           </button>`;
 
         const historyBtn = data.source === 'local' ? `
-          <button class="island-action-btn music-history-btn" data-island-action="setMode" data-arg="library" title="Bibliothèque musicale" aria-label="Bibliothèque musicale"><i class="ph ph-vinyl-record"></i></button>` : `
-          <button class="island-action-btn music-history-btn" data-island-action="setMode" data-arg="music-history" title="Historique musique">
-            <i class="ph ph-clock-counter-clockwise"></i>
+          <button class="island-action-btn music-history-btn" data-island-action="setMode" data-arg="library" title="Bibliothèque musicale" aria-label="Bibliothèque musicale">${renderModuleArtwork('library')}</button>` : `
+          <button class="island-action-btn music-history-btn" data-island-action="setMode" data-arg="music-history" title="Historique musique" aria-label="Historique musique">
+            ${renderModuleArtwork('music-history')}
           </button>`;
 
         this.content.innerHTML = `
@@ -104,7 +107,7 @@ export const musicView = {
           <button class="control-btn-music" title="Suivant" aria-label="Suivant" data-island-action="media" data-arg="next"><i class="ph-fill ph-skip-forward"></i></button>
         </div>
         <div class="music-progress-group">
-        <div class="progress-bar" style="--progress-pct: ${pct}%">
+        <div class="progress-bar" role="slider" tabindex="0" aria-label="Position de lecture" aria-valuemin="0" aria-valuemax="${Math.max(0, Math.round(data.duration || 0))}" aria-valuenow="${Math.round(data.progress || 0)}" aria-valuetext="${currentTime} sur ${totalTime}" style="--progress-pct: ${pct}%">
           <div class="progress-fill" id="music-progress-fill" style="width: ${pct}%"></div>
           <div class="progress-tooltip" id="music-progress-tooltip">${currentTime}</div>
         </div>
@@ -130,14 +133,15 @@ export const musicView = {
         if (bgLayer) {
             const effectiveBgArt = getDisplayMediaArt(data);
             if (effectiveBgArt && effectiveBgArt.length > 0) {
-                bgLayer.style.backgroundImage = `url(${effectiveBgArt.replace(/\\/g, '/')})`;
+                bgLayer.style.backgroundImage = `url(${JSON.stringify(effectiveBgArt.replace(/\\/g, '/'))})`;
                 bgLayer.style.opacity = String(this.getPlayerCoverOpacity());
                 bgLayer.style.filter = `blur(${coverBlurPx(0.8)}px) saturate(180%)`;
             } else {
-                const islandConfig = JSON.parse(localStorage.getItem('liquid_island_config') || '{}');
-                if (islandConfig.bgImage) {
-                    bgLayer.style.backgroundImage = `url('${islandConfig.bgImage.replace(/\\/g, '/')}')`;
-                    bgLayer.style.opacity = (islandConfig.imgOpacity || 100) / 100;
+                const islandConfig = readRecord('liquid_island_config');
+                const background = offlineArt(islandConfig.bgImage);
+                if (background) {
+                    bgLayer.style.backgroundImage = `url(${JSON.stringify(background.replace(/\\/g, '/'))})`;
+                    bgLayer.style.opacity = (islandConfig.imgOpacity ?? 100) / 100;
                     bgLayer.style.filter = `blur(${islandConfig.blur ?? 30}px)`;
                 } else {
                     bgLayer.style.backgroundImage = 'none';

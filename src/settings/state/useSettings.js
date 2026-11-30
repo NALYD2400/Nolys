@@ -217,7 +217,10 @@ export function useSettings() {
     }), [settings, update, customProfiles, applyQuickProfile, applyCustomProfile, saveCurrentAsProfile, deleteProfile, exportSettings, importSettings, resetPage, recoverImport, hotkeyConflicts, setHotkeys]);
 }
 
-/** Démarrage automatique (géré par Windows, pas par le localStorage). */
+/**
+ * Démarrage automatique (géré par Windows, pas par le localStorage).
+ * @returns {[boolean, (next: boolean) => Promise<void>]}
+ */
 export function useAutoStart() {
     const [enabled, setEnabled] = useState(localStorage.getItem('liquid_auto_start_enabled') === 'true');
     useEffect(() => {
@@ -271,6 +274,7 @@ export function useLayout() {
 
 /** État des mises à jour (vérification, téléchargement, installation). */
 export function useUpdates() {
+    /** @type {[Record<string, any>, import('react').Dispatch<import('react').SetStateAction<Record<string, any>>>]} */
     const [status, setStatus] = useState({ state: 'idle' });
     const [busy, setBusy] = useState(false);
     useEffect(() => {
@@ -333,10 +337,23 @@ export function useMicMonitor() {
 
     useEffect(() => {
         let alive = true;
+        let timer = null;
+        let enabled = false;
+        const refresh = () => ipcRenderer.invoke('get-mic-monitor').then(receive).catch(() => {});
+        const syncPolling = () => {
+            const want = alive && enabled && !document.hidden;
+            if (want && !timer) timer = setInterval(refresh, 66);
+            else if (!want && timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+        };
         // Envoi en cours : niveaux à jour, mais on garde les réglages affichés (sinon le curseur
         // qu'on glisse revient en arrière à chaque rafraîchissement).
         const receive = (next) => {
             if (!alive || !next) return;
+            enabled = Boolean(next.config?.enabled);
+            syncPolling();
             const { inputLevel = 0, outputLevel = 0 } = next;
             Object.assign(levels.current, { inputLevel, outputLevel });
             levels.current.listeners.forEach((listener) => listener(levels.current));
@@ -345,16 +362,15 @@ export function useMicMonitor() {
             statusKey.current = key;
             setStatus((current) => (sending.current && current ? { ...next, config: current.config } : next));
         };
-        const refresh = () => ipcRenderer.invoke('get-mic-monitor').then(receive).catch(() => {});
         refresh();
         ipcRenderer.invoke('get-audio-input-devices').then((list) => alive && setInputs(list || [])).catch(() => {});
         ipcRenderer.invoke('get-audio-devices').then((list) => alive && setOutputs(list || [])).catch(() => {});
         const off = ipcRenderer.on('mic-monitor-changed', (_event, next) => receive(next));
-        // Vumètre : ~15 rafraîchissements par seconde tant que la page est ouverte.
-        const timer = setInterval(refresh, 66);
+        document.addEventListener('visibilitychange', syncPolling);
         return () => {
             alive = false;
             clearInterval(timer);
+            document.removeEventListener('visibilitychange', syncPolling);
             off();
         };
     }, []);

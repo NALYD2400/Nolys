@@ -22,7 +22,9 @@ pub fn import_legacy_files(data_dir: &Path) {
     for file in ["liquid-island-layout.json", "original_wallpaper_path.txt"] {
         let (from, to) = (legacy.join(file), data_dir.join(file));
         if from.is_file() && !to.exists() && std::fs::copy(&from, &to).is_ok() {
-            log(&format!("[Migration] Imported {file} from the Electron version"));
+            log(&format!(
+                "[Migration] Imported {file} from the Electron version"
+            ));
         }
     }
 }
@@ -41,7 +43,9 @@ pub fn legacy_settings_script(data_dir: &Path) -> Option<String> {
     let entries = match read_local_storage(&source, data_dir, "file://") {
         Ok(entries) => entries,
         Err(error) => {
-            log(&format!("[Migration] Could not read legacy settings: {error}"));
+            log(&format!(
+                "[Migration] Could not read legacy settings: {error}"
+            ));
             return None;
         }
     };
@@ -49,7 +53,10 @@ pub fn legacy_settings_script(data_dir: &Path) -> Option<String> {
     if entries.is_empty() {
         return None;
     }
-    log(&format!("[Migration] Importing {} legacy settings", entries.len()));
+    log(&format!(
+        "[Migration] Importing {} legacy settings",
+        entries.len()
+    ));
 
     let data = serde_json::to_string(&entries).ok()?;
     // N'écrase jamais une valeur déjà présente dans la nouvelle version.
@@ -66,26 +73,40 @@ pub fn legacy_settings_script(data_dir: &Path) -> Option<String> {
 }
 
 /// Lit les clés `localStorage` d'une origine (`file://`, `http://tauri.localhost`…) dans une copie de la base.
-pub fn read_local_storage(source: &Path, data_dir: &Path, origin: &str) -> Result<BTreeMap<String, String>, String> {
+pub fn read_local_storage(
+    source: &Path,
+    data_dir: &Path,
+    origin: &str,
+) -> Result<BTreeMap<String, String>, String> {
     // Copie : l'ancienne appli peut tenir le verrou, et LevelDB réécrit ses journaux à l'ouverture.
     let copy = data_dir.join("legacy-leveldb-copy");
     let _ = std::fs::remove_dir_all(&copy);
     std::fs::create_dir_all(&copy).map_err(|e| e.to_string())?;
-    for entry in std::fs::read_dir(source).map_err(|e| e.to_string())?.flatten() {
+    for entry in std::fs::read_dir(source)
+        .map_err(|e| e.to_string())?
+        .flatten()
+    {
         if entry.file_name() != "LOCK" && entry.path().is_file() {
             let _ = std::fs::copy(entry.path(), copy.join(entry.file_name()));
         }
     }
 
     let result = (|| {
-        let options = Options { create_if_missing: false, ..Options::default() };
+        let options = Options {
+            create_if_missing: false,
+            ..Options::default()
+        };
         let mut db = DB::open(&copy, options).map_err(|e| e.to_string())?;
         let mut iter = db.new_iter().map_err(|e| e.to_string())?;
         let mut entries = BTreeMap::new();
         let prefix = origin_prefix(origin);
         while iter.advance() {
-            let Some((key, value)) = iter.current() else { continue };
-            let Some(encoded_key) = key.strip_prefix(prefix.as_slice()) else { continue };
+            let Some((key, value)) = iter.current() else {
+                continue;
+            };
+            let Some(encoded_key) = key.strip_prefix(prefix.as_slice()) else {
+                continue;
+            };
             if let (Some(k), Some(v)) = (decode(encoded_key), decode(&value)) {
                 entries.insert(k, v);
             }
@@ -107,7 +128,10 @@ fn decode(bytes: &[u8]) -> Option<String> {
     let (&kind, rest) = bytes.split_first()?;
     match kind {
         0 => {
-            let units: Vec<u16> = rest.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+            let units: Vec<u16> = rest
+                .chunks_exact(2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .collect();
             Some(String::from_utf16_lossy(&units))
         }
         1 => Some(rest.iter().map(|&b| b as char).collect()),
@@ -122,7 +146,10 @@ mod tests {
     #[test]
     fn origin_prefix_matches_chromium_layout() {
         assert_eq!(origin_prefix("file://"), b"_file://\x00");
-        assert_eq!(origin_prefix("http://tauri.localhost"), b"_http://tauri.localhost\x00");
+        assert_eq!(
+            origin_prefix("http://tauri.localhost"),
+            b"_http://tauri.localhost\x00"
+        );
     }
 
     #[test]

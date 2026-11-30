@@ -5,6 +5,7 @@
   "description": "Nolys — widget Liquid Glass pour Windows (Tauri + Rust)",
   "scripts": {
     "test": "node tools/verify.mjs --unit",
+    "typecheck": "tsc --noEmit",
     "check": "node tools/verify.mjs",
     "check:browser": "node tools/verify.mjs --browser",
     "check:audit": "node tools/verify.mjs --audit",
@@ -17,7 +18,10 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "2.12.1",
+    "@types/react": "^19.3.2",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
+    "typescript": "^7.0.2",
     "vite": "^8.3.3"
   },
   "dependencies": {

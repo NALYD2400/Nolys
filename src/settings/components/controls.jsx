@@ -5,24 +5,34 @@
 import { startTransition, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { playClick } from '../state/sound.js';
 import { moduleArtwork } from '../../shared/module-art.js';
+import { loadWindowsIcon, windowsIconPath } from '../../shared/shortcut-art.js';
 
 /** Vert « activé » façon iOS : l'état reste lisible quelle que soit la pochette. */
 export const SWITCH_TINT = '#30d158';
 
-/** Une seule graisse pour toute l'interface : régulière (`ph`). `weight="bold"` seulement pour les coches. */
+/** Le CSS Lucide résout les clés historiques. La graisse renforcée reste réservée aux coches. */
 export const Icon = ({ name, weight = 'regular', className = '' }) => (
     <i className={`${weight === 'regular' ? 'ph' : `ph-${weight}`} ${name} ${className}`} aria-hidden="true" />
 );
 
-export function ModuleArtwork({ id, command, selectedIcon, preferIcon, className = '' }) {
+export function ModuleArtwork({ id, command = undefined, selectedIcon = undefined, preferIcon = false, className = '' }) {
     const art = moduleArtwork(id, command, selectedIcon, preferIcon);
+    const path = windowsIconPath(id, command, preferIcon);
+    const [loaded, setLoaded] = useState(null);
+    useEffect(() => {
+        if (!path) return;
+        let active = true;
+        loadWindowsIcon(path).then(src => { if (active && src) setLoaded({ path, src }); });
+        return () => { active = false; };
+    }, [path]);
+    const src = path && loaded?.path === path ? loaded.src : null;
     return art ? <span className={`module-art ${className}`} aria-hidden="true">
-        {art.src ? <img src={art.src} alt="" draggable="false" /> : <i className={`ph ${art.icon}`} />}
+        {src ? <img src={src} alt="" draggable="false" /> : <i className={`ph ${art.icon}`} />}
     </span> : null;
 }
 
 /** Groupe de réglages sur une surface sombre. */
-export function Card({ title, footer, children }) {
+export function Card({ title = undefined, footer = undefined, children }) {
     return (
         <section className="card">
             {title && <h2 className="card-title">{title}</h2>}
@@ -33,7 +43,7 @@ export function Card({ title, footer, children }) {
 }
 
 /** Ligne : libellé (et description) à gauche, contrôle à droite. */
-export function Row({ label, description, children, stacked = false }) {
+export function Row({ label, description = undefined, children = undefined, stacked = false }) {
     return (
         <div className={`row${stacked ? ' row-stacked' : ''}`}>
             <div className="row-text">
@@ -65,7 +75,7 @@ export function Switch({ checked, onCheckedChange, ...props }) {
  * L'interrupteur bascule tout de suite (état local) ; la mise à jour des réglages suit en
  * priorité basse : elle redessine toute la page et ne doit pas saccader l'animation.
  */
-export function Toggle({ label, description, checked, onChange }) {
+export function Toggle({ label, description = undefined, checked, onChange }) {
     const [optimistic, setOptimistic] = useState(null);
     useEffect(() => {
         if (optimistic === null) return undefined;
@@ -93,7 +103,7 @@ export function Toggle({ label, description, checked, onChange }) {
 const SLIDER_SEND_MS = 50;
 
 /** Curseur continu ; `format` met en forme la valeur affichée. */
-export function SliderRow({ label, description, value, min, max, step = 1, format = (v) => v, onChange, onPreview, live = false }) {
+export function SliderRow({ label, description = undefined, value, min, max, step = 1, format = (v) => v, onChange, onPreview = undefined, live = false }) {
     // La valeur en cours de glissement vit ici : seul ce curseur se redessine à chaque
     // mouvement, pas toute la page. Elle n'est envoyée qu'au lâcher. `live` : envoi pendant
     // le glissement (le volume du retour micro, qu'on doit entendre changer).
@@ -152,7 +162,7 @@ export function SliderRow({ label, description, value, min, max, step = 1, forma
 }
 
 /** Choix exclusif court, en contrôle segmenté. */
-export function Segmented({ label, description, value, options, onChange }) {
+export function Segmented({ label, description = undefined, value, options, onChange }) {
     return (
         <Row label={label} description={description}>
             <div className="segmented" role="radiogroup" aria-label={label}>
@@ -171,7 +181,8 @@ export function Segmented({ label, description, value, options, onChange }) {
                                 event.preventDefault();
                                 const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
                                     : (index + (['ArrowRight', 'ArrowDown'].includes(event.key) ? 1 : -1) + options.length) % options.length;
-                                event.currentTarget.parentElement.querySelectorAll('[role="radio"]')[next]?.focus();
+                                const nextRadio = event.currentTarget.parentElement?.querySelectorAll('[role="radio"]')[next];
+                                if (nextRadio instanceof HTMLElement) nextRadio.focus();
                                 playClick(); onChange(options[next].value);
                             }}
                             onClick={() => {
@@ -221,7 +232,7 @@ const MENU_GAP = 6;
  * Menu déroulant, le même partout : intitulé de section et icône devant chaque choix.
  * `groups` : [{ label, options: [{ value, label, icon }] }] ; ou `options` avec `title` (une seule section).
  */
-export function Select({ value, options, groups, title, onChange, placeholder = 'Choisir…' }) {
+export function Select({ value, options = undefined, groups = undefined, title = undefined, onChange, placeholder = 'Choisir…' }) {
     const [open, setOpen] = useState(false);
     const [up, setUp] = useState(false);
     const [menuSize, setMenuSize] = useState({});
@@ -360,7 +371,7 @@ export function ColorSwatch({ label, value, onChange }) {
     );
 }
 
-export function Button({ children, icon, tone, ...props }) {
+export function Button({ children = undefined, icon = undefined, tone = undefined, ...props }) {
     return (
         <button
             type="button"

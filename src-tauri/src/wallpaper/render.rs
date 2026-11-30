@@ -1,7 +1,7 @@
 //! Rendu du fond d'écran flouté / « cinématique » à partir d'une pochette.
 
-use std::path::Path;
 use std::io::Write;
+use std::path::Path;
 
 use image::imageops::{self, FilterType};
 use image::{Rgb, RgbImage};
@@ -25,7 +25,15 @@ fn box_blur(source: &RgbImage, radius: i32) -> RgbImage {
                         count += 1;
                     }
                 }
-                output.put_pixel(x as u32, y as u32, Rgb([(sum[0] / count) as u8, (sum[1] / count) as u8, (sum[2] / count) as u8]));
+                output.put_pixel(
+                    x as u32,
+                    y as u32,
+                    Rgb([
+                        (sum[0] / count) as u8,
+                        (sum[1] / count) as u8,
+                        (sum[2] / count) as u8,
+                    ]),
+                );
             }
         }
         output
@@ -34,32 +42,61 @@ fn box_blur(source: &RgbImage, radius: i32) -> RgbImage {
 }
 
 fn bounded_dimensions(width: u32, height: u32) -> (u32, u32) {
-    let width = width.max(1); let height = height.max(1);
-    let scale = (16_000_000.0 / (width as f64 * height as f64)).sqrt().min(8192.0 / width as f64).min(8192.0 / height as f64).min(1.0);
-    (((width as f64 * scale) as u32).max(1), ((height as f64 * scale) as u32).max(1))
+    let width = width.max(1);
+    let height = height.max(1);
+    let scale = (16_000_000.0 / (width as f64 * height as f64))
+        .sqrt()
+        .min(8192.0 / width as f64)
+        .min(8192.0 / height as f64)
+        .min(1.0);
+    (
+        ((width as f64 * scale) as u32).max(1),
+        ((height as f64 * scale) as u32).max(1),
+    )
 }
 
 /// Render only into a worker's staging directory. Publishing to the desktop is
 /// a separate operation, checked again against the current generation.
-pub fn prepare(bytes: &[u8], output: &Path, style: &str, passes: u32, darken_percent: u32, target: (u32, u32), cancelled: &dyn Fn() -> bool) -> Result<(), String> {
-    let check = || if cancelled() { Err("Pochette remplacée.".to_string()) } else { Ok(()) };
+pub fn prepare(
+    bytes: &[u8],
+    output: &Path,
+    style: &str,
+    passes: u32,
+    darken_percent: u32,
+    target: (u32, u32),
+    cancelled: &dyn Fn() -> bool,
+) -> Result<(), String> {
+    let check = || {
+        if cancelled() {
+            Err("Pochette remplacée.".to_string())
+        } else {
+            Ok(())
+        }
+    };
     check()?;
     let (target_w, target_h) = bounded_dimensions(target.0, target.1);
     // Format détecté d'après le contenu : les pochettes SMTC sont souvent des PNG nommés .jpg.
-    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().map_err(|e| e.to_string())?;
+    let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|e| e.to_string())?;
     let mut limits = image::Limits::default();
-    limits.max_image_width = Some(8192); limits.max_image_height = Some(8192); limits.max_alloc = Some(64 * 1024 * 1024);
+    limits.max_image_width = Some(8192);
+    limits.max_image_height = Some(8192);
+    limits.max_alloc = Some(64 * 1024 * 1024);
     reader.limits(limits);
-    let original = reader.decode()
-        .map_err(|e| e.to_string())?
-        .to_rgb8();
+    let original = reader.decode().map_err(|e| e.to_string())?.to_rgb8();
     check()?;
 
     if style == "sharp" {
         let file = std::fs::File::create(output).map_err(|e| e.to_string())?;
         let mut writer = std::io::BufWriter::new(file);
-        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, 92).encode_image(&original).map_err(|e| e.to_string())?;
-        writer.flush().and_then(|_| writer.get_ref().sync_all()).map_err(|e| e.to_string())?;
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, 92)
+            .encode_image(&original)
+            .map_err(|e| e.to_string())?;
+        writer
+            .flush()
+            .and_then(|_| writer.get_ref().sync_all())
+            .map_err(|e| e.to_string())?;
         return check();
     }
 
@@ -94,11 +131,20 @@ pub fn prepare(bytes: &[u8], output: &Path, style: &str, passes: u32, darken_per
             if alpha == 0 {
                 continue;
             }
-            let (sx, sy, size) = (cover_x + SHADOW_OFFSET - i, cover_y + SHADOW_OFFSET - i, cover_size + 2 * i);
+            let (sx, sy, size) = (
+                cover_x + SHADOW_OFFSET - i,
+                cover_y + SHADOW_OFFSET - i,
+                cover_size + 2 * i,
+            );
             darken_rect(&mut canvas, sx, sy, size, size, alpha);
         }
 
-        let cover = imageops::resize(&original, cover_size as u32, cover_size as u32, FilterType::CatmullRom);
+        let cover = imageops::resize(
+            &original,
+            cover_size as u32,
+            cover_size as u32,
+            FilterType::CatmullRom,
+        );
         imageops::overlay(&mut canvas, &cover, cover_x, cover_y);
     }
 
@@ -109,8 +155,25 @@ pub fn prepare(bytes: &[u8], output: &Path, style: &str, passes: u32, darken_per
     image::codecs::jpeg::JpegEncoder::new_with_quality(&mut writer, 92)
         .encode_image(&canvas)
         .map_err(|e| e.to_string())?;
-    writer.flush().and_then(|_| writer.get_ref().sync_all()).map_err(|e| e.to_string())?;
+    writer
+        .flush()
+        .and_then(|_| writer.get_ref().sync_all())
+        .map_err(|e| e.to_string())?;
     check()
+}
+
+/// Assombrit un rectangle comme un remplissage noir semi-transparent (alpha sur 255).
+fn darken_rect(canvas: &mut RgbImage, x: i64, y: i64, w: i64, h: i64, alpha: u32) {
+    let (cw, ch) = (canvas.width() as i64, canvas.height() as i64);
+    let keep = 255 - alpha;
+    for py in y.max(0)..(y + h).min(ch) {
+        for px in x.max(0)..(x + w).min(cw) {
+            let pixel = canvas.get_pixel_mut(px as u32, py as u32);
+            for channel in pixel.0.iter_mut() {
+                *channel = ((*channel as u32 * keep) / 255) as u8;
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -125,26 +188,15 @@ mod tests {
     }
     #[test]
     fn stale_and_oversized_covers_are_never_published() {
-        let dir = tempfile::tempdir().unwrap(); let path = dir.path().join("staged.jpg");
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("staged.jpg");
         assert!(prepare(b"image", &path, "sharp", 1, 0, (100, 100), &|| true).is_err());
         assert!(!path.exists());
         let mut bytes = std::io::Cursor::new(Vec::new());
-        image::DynamicImage::ImageRgb8(RgbImage::new(9000, 1)).write_to(&mut bytes, image::ImageFormat::Png).unwrap();
+        image::DynamicImage::ImageRgb8(RgbImage::new(9000, 1))
+            .write_to(&mut bytes, image::ImageFormat::Png)
+            .unwrap();
         assert!(prepare(bytes.get_ref(), &path, "blur", 1, 0, (100, 100), &|| false).is_err());
         assert!(!path.exists());
-    }
-}
-
-/// Assombrit un rectangle comme un remplissage noir semi-transparent (alpha sur 255).
-fn darken_rect(canvas: &mut RgbImage, x: i64, y: i64, w: i64, h: i64, alpha: u32) {
-    let (cw, ch) = (canvas.width() as i64, canvas.height() as i64);
-    let keep = 255 - alpha;
-    for py in y.max(0)..(y + h).min(ch) {
-        for px in x.max(0)..(x + w).min(cw) {
-            let pixel = canvas.get_pixel_mut(px as u32, py as u32);
-            for channel in pixel.0.iter_mut() {
-                *channel = ((*channel as u32 * keep) / 255) as u8;
-            }
-        }
     }
 }
