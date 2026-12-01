@@ -69,15 +69,13 @@
     position: relative;
     overflow: hidden;
     
-    /* Fine specular bevel catches the light */
-    border-top: 1px solid rgba(255, 255, 255, 0.25);
-    border-left: 1px solid rgba(255, 255, 255, 0.15);
-    border-right: 1px solid rgba(255, 255, 255, 0.08);
-    border-bottom: 1px solid rgba(0, 0, 0, 0.3);
+    border: 1px solid rgb(233 239 255 / 13%);
+    border-top-color: rgb(242 246 255 / 23%);
+    border-bottom-color: rgb(197 186 255 / 12%);
 
     /* Ice shadow + inner glare line */
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.15),
+        var(--glass-rim),
         0 8px 24px rgba(0, 0, 0, 0.4),
         0 0 calc(var(--island-glow-size) * 0.8) rgba(var(--island-glow-rgb), calc(0.42 * var(--island-glow-opacity))),
         0 0 calc(var(--island-glow-size) * 1.8) rgba(var(--island-glow-rgb), calc(0.22 * var(--island-glow-opacity))),
@@ -89,12 +87,6 @@
 }
 
 /* --- Custom Graphic Materials & Textures --- */
-
-/* 1. Verre Dépoli Classique (Default) */
-#dynamic-island.material-glass {
-    background: var(--island-bg);
-    backdrop-filter: blur(var(--island-blur));
-}
 
 /* 2. Métal Brossé Sombre */
 #dynamic-island.material-metal {
@@ -110,37 +102,37 @@
         0 0 0 1px rgba(var(--island-glow-rgb), calc(0.22 * var(--island-glow-opacity))) !important;
 }
 
-/* 3. Reflets holographiques de la capsule et du clic droit. */
-#dynamic-island.material-holo::before,
-:root[data-island-material="holo"] .context-menu::before {
+/* Les reflets restent au-dessus de la pochette et sous les commandes. */
+#dynamic-island:is(.material-glass, .material-holo) .island-glass-backdrop::after,
+.context-menu-backdrop::after {
     content: '';
     position: absolute;
-    top: 0; left: 0; right: 0; bottom: 0;
-    border-radius: inherit;
-    corner-shape: inherit;
-    background: var(--island-holo-reflection);
-    background-size: 300% 300%;
-    animation: holoGradientShift 6s ease infinite;
-    z-index: 0;
+    inset: 0;
+    background: var(--glass-reflection);
     pointer-events: none;
-    opacity: 0.9;
 }
 
-body.motion-sober #dynamic-island.material-holo::before,
-body.motion-sober .context-menu::before {
-    animation: none;
+#dynamic-island.material-holo .island-glass-backdrop::after,
+:root[data-island-material="holo"] .context-menu-backdrop::after {
+    background: var(--island-holo-reflection);
 }
 
-@media (prefers-reduced-motion: reduce) {
-    #dynamic-island.material-holo::before,
-    .context-menu::before {
-        animation: none;
-    }
-}
-
-body.eco-mode #dynamic-island.material-holo::before,
-body.eco-mode .context-menu::before {
+:root[data-island-material="metal"] .context-menu-backdrop::after,
+body.eco-mode #dynamic-island:is(.material-glass, .material-holo) .island-glass-backdrop::after,
+body.eco-mode .context-menu-backdrop::after {
     display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    body:not(.motion-sober, .eco-mode, .layout-edit-mode) #dynamic-island:not(.settings-transfer):is(.material-glass, .material-holo) .island-glass-backdrop::after {
+        transform-origin: 24% 0%;
+        transition: transform 0.32s var(--glass-ease), opacity 0.32s var(--glass-ease);
+    }
+
+    body:not(.motion-sober, .eco-mode, .layout-edit-mode) #dynamic-island.animating:not(.settings-transfer):is(.material-glass, .material-holo) .island-glass-backdrop::after {
+        transform: scale(1.24, 1.1);
+        opacity: .7;
+    }
 }
 
 /* 4. Film Grain Cinematic Overlay */
@@ -570,6 +562,8 @@ body.motion-vivid .inner-action-btn:hover {
 #dynamic-island.island-mode-settings .island-library-view {
     --panel-width: var(--settings-pane-width);
     --panel-height: var(--settings-pane-height);
+    top: 0;
+    translate: -50% 0;
 }
 
 #dynamic-island.island-mode-music-history .island-library-view {
@@ -589,9 +583,7 @@ body.motion-vivid .inner-action-btn:hover {
     z-index: 0;
 }
 
-/* Couche réfractée par les boutons en verre (features/glass.js).
- * overflow: hidden est indispensable : sans lui, le flou de la pochette déborde,
- * Chrome agrandit la boîte de référence du filtre SVG et les lentilles se décalent. */
+/* La pochette et les reflets restent découpés à la forme de la capsule. */
 .island-glass-backdrop {
     position: absolute;
     inset: 0;

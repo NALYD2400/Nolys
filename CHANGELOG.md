@@ -2,6 +2,13 @@
 
 ## Non publié
 
+## 2.6.9
+
+- Les Réglages peuvent s’ouvrir dans une fenêtre Windows détachable, avec recherche. Le rattachement ramène à la page consultée.
+- La capsule, le menu, le lecteur et le centre de contrôle partagent de nouveaux reflets. Le verre réagit au dépliage et se stabilise au repos.
+- Les Réglages apparaissent pendant le déploiement. Les panneaux sans barre de lecture sollicitent moins souvent le service média.
+- Les pictogrammes Lucide harmonisent les menus, les modules et les commandes.
+
 ## 2.6.8
 
 - Nouvelles icônes nacrées pour les modules, le menu du clic droit et les raccourcis Windows et personnels.

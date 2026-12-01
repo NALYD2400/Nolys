@@ -1,4 +1,3 @@
-import { capsuleSettled } from './library.js';
 import { native } from '../../../shared/ipc.js';
 
 let clearTransfer = 0;
@@ -130,8 +129,9 @@ export const settingsView = {
         const instant = this._settingsInstant;
         this._settingsPage = null;
         this._settingsInstant = false;
-        // Montée une fois la capsule posée : construire les pages pendant le ressort le ferait accrocher.
-        Promise.all([loadSettings(), instant ? undefined : capsuleSettled(this.el)]).then(([module]) => {
+        // La navigation a déjà laissé passer le début du ressort. L'hôte à taille fixe
+        // laisse apparaître l'en-tête dès ce rendu, pendant que la capsule finit de s'ouvrir.
+        loadSettings().then((module) => {
             if (this._settingsHost !== host || !host.isConnected) return;
             this._settingsController = module.mountSettings(host, {
                 page,

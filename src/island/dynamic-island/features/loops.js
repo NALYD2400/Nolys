@@ -47,16 +47,17 @@ export const loopMethods = {
     },
 
     getMediaPollDelay() {
+        const progressInPlayer = this.isExpanded && this.mode === 'music' && this.isPlaying;
         if (localStorage.getItem('liquid_eco_mode') === 'true') {
-            if (this.isExpanded) return 1200;
+            if (progressInPlayer) return 1200;
             return this.isPlaying ? 2200 : 5000;
         }
 
         // Les changements de morceau et de lecture arrivent par événement (media-changed) : le
         // sondage ne sert plus qu'à faire avancer la progression affichée.
         const controlPending = this._mediaControlPendingUntil && this._mediaControlPendingUntil > Date.now();
-        if (this.isExpanded || controlPending) return 400;
-        if (this.isPlaying && localStorage.getItem('liquid_idle_compact_mode') === 'progress') return 1000;
+        if (progressInPlayer || controlPending) return 400;
+        if (!this.isExpanded && this.isPlaying && localStorage.getItem('liquid_idle_compact_mode') === 'progress') return 1000;
         return this.isPlaying ? 1500 : 2000;
     },
 

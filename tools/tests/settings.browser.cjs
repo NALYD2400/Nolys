@@ -82,6 +82,10 @@ const pageShots = process.env.NOLYS_SHOTS;
         const openMs = Date.now() - started;
         assert.equal(await heading(), 'Général');
         assert.ok(await page.evaluate(() => window.island.el.classList.contains('island-mode-settings')));
+        // La vue est montée pendant le déploiement. Mesurer la taille finale une fois le ressort posé.
+        await page.locator('#dynamic-island').evaluate(el => Promise.allSettled(el.getAnimations()
+            .filter(animation => ['width', 'height'].includes(animation.transitionProperty))
+            .map(animation => animation.finished)));
         const box = await page.evaluate(() => { const r = window.island.el.getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; });
         assert.ok(box.left >= 0 && box.right <= nativeViewport.width && box.bottom <= nativeViewport.height, `la capsule tient dans la fenêtre : ${JSON.stringify(box)}`);
         // Plus grande forme de la capsule (680 × 524, bordure comprise), dans la fenêtre native.

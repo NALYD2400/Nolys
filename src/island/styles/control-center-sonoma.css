@@ -56,6 +56,11 @@
     width: 100%;
 }
 
+body:not(.eco-mode) .ic-tile:not(.active) {
+    background-image: linear-gradient(155deg, rgb(225 232 255 / 5%), transparent 75%);
+    border-color: rgb(222 231 255 / 10%);
+}
+
 .island-control-container :is(button,[role="slider"]):focus-visible {
     outline: 2px solid var(--neon-primary, #d49460);
     outline-offset: -2px;
@@ -102,7 +107,16 @@
 
 .ic-tile:hover {
     background: rgba(255, 255, 255, 0.1);
-    transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    body:not(.motion-sober, .eco-mode) .ic-tile {
+        transition-property: background-color, border-color, color, opacity, scale;
+    }
+
+    body:not(.motion-sober, .eco-mode) .ic-tile:not(:disabled, [aria-disabled='true']):active {
+        scale: .96;
+    }
 }
 
 /* Apple-style colors for active tiles */
@@ -150,8 +164,8 @@
     flex: 1;
     height: 100%;
     box-sizing: border-box;
-    background: rgba(255, 255, 255, 0.12);
-    border: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgb(236 240 255 / 12%);
+    border: 1px solid rgb(226 234 255 / 11%);
     border-radius: calc(20px * var(--corner-k, 1));
     corner-shape: squircle;
     position: relative;
@@ -172,9 +186,14 @@
     left: 0;
     right: 0;
     height: var(--slider-val-pct, 50%);
-    background: rgba(255, 255, 255, 0.85); /* macOS exact fill styling */
+    background: linear-gradient(162deg, #f8faff, #dce5fc 72%);
+    box-shadow: inset 0 1px 0 #fff;
     pointer-events: none;
     transition: height 0.05s linear;
+}
+
+body.eco-mode .ic-slider-fill {
+    background: #e7ecfa;
 }
 
 .ic-slider-icon {

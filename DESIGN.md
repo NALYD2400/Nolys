@@ -12,6 +12,10 @@ Les choix enregistrés utilisent leurs clés historiques et les raccourcis autom
 
 Le curseur Opacité applique une valeur commune à la capsule, aux bulles d’activité et au menu du clic droit. Les trois matériaux partagent leurs fonds avec l’aperçu. Le menu du clic droit reprend la couche de fond visible dans la capsule à son ouverture. [Matières partagées](src/shared/glass-tokens.css) · [Menu contextuel](src/island/dynamic-island/features/events.js#L383)
 
+## Reflets et mouvements — 1er décembre 2026
+
+Le verre dépoli capte une lumière froide sur son bord haut et un retour violet en bas. Le matériau holographique renforce ces deux directions en cyan et violet. Les reflets restent immobiles une fois la capsule posée. À l’ouverture en mouvement fluide ou vif, la lumière s’étire avec la coque et les commandes se dévoilent dans le sens du déploiement. Les modes Sobre et Économie gardent un retour visuel immédiat. Les tuiles du menu, le lecteur, le centre de contrôle et les réglages partagent cette lumière et conservent leurs accents fonctionnels.
+
 ## Vérification
 
 Vérifier les exports Windows, le logo en 32 px, le menu à la taille native, le lecteur sans pochette et les réglages. Les captures dans `.impeccable/review/branding-orbite/` proviennent du navigateur avec pont natif simulé ; elles ne prouvent pas le rendu d’une installation publiée.

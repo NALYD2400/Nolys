@@ -1,6 +1,6 @@
 /*
  * Mouvement : la pilule se déforme comme un ressort (léger dépassement puis
- * retour), et le contenu entre en cascade avec un flou qui se dissipe.
+ * retour), puis les commandes se dévoilent dans le sens de l'ouverture.
  *
  * Les courbes `linear()` sont des ressorts amortis précalculés :
  *   --spring-soft   : amortissement 0.72, dépassement ~4 %
@@ -38,7 +38,7 @@ body.motion-vivid #dynamic-island {
 /* Appui sur la pilule repliée seulement : elle s'écrase un peu, puis rebondit en se dépliant.
  * (Island ouverte, island-active-music reste posée : on ne cible donc que island-idle.) */
 body:not(.motion-sober) #dynamic-island.island-idle:active {
-    transform: scale(0.96, 0.92);
+    transform: scale(0.96);
 }
 
 /* Fenêtre masquée (plein écran, raccourci) : rien n'est visible, les animations attendent
@@ -51,57 +51,30 @@ body.island-window-hidden *::after {
 
 /* ---------------------------------------------------------------- Entrée du contenu */
 
-/* Fondu et mise au point seulement : les vues en verre (lecteur, centre de
- * contrôle) mesurent la position de leurs boutons juste après le rendu, un
- * déplacement les décalerait. */
-@keyframes diContentIn {
+@keyframes diReveal {
     from {
-        opacity: 0;
-        filter: blur(6px);
+        opacity: .4;
+        translate: 0 -4px;
     }
 }
 
-/* Vues sans verre : le bloc monte en plus légèrement. */
-@keyframes diRiseIn {
-    from {
-        opacity: 0;
-        transform: translateY(8px) scale(0.98);
-        filter: blur(6px);
+@media (prefers-reduced-motion: no-preference) {
+    body:not(.motion-sober) .island-content.di-intro :is(.ic-control-stack, .di-stagger, .island-menu-grid) > :not(.mic-sheet) {
+        animation: diReveal 0.24s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    }
+
+    body:not(.motion-sober) .island-content.di-intro :is(.ic-control-stack, .di-stagger, .island-menu-grid) > :nth-child(2):not(.mic-sheet) {
+        animation-delay: 24ms;
+    }
+
+    body:not(.motion-sober) .island-content.di-intro :is(.ic-control-stack, .di-stagger, .island-menu-grid) > :nth-child(3):not(.mic-sheet) {
+        animation-delay: 48ms;
+    }
+
+    body:not(.motion-sober) .island-content.di-intro :is(.ic-control-stack, .di-stagger, .island-menu-grid) > :nth-child(n + 4):not(.mic-sheet) {
+        animation-delay: 72ms;
     }
 }
-
-/* Cascade : chaque bloc arrive 35 ms après le précédent. */
-body:not(.motion-sober) .island-content.di-intro .ic-control-stack > *,
-body:not(.motion-sober) .island-content.di-intro .ic-toggles-grid > * {
-    animation: diContentIn 0.46s cubic-bezier(0.2, 0.9, 0.25, 1) backwards;
-}
-
-body:not(.motion-sober) .island-content.di-intro .di-stagger > *,
-body:not(.motion-sober) .island-content.di-intro .island-menu-grid > * {
-    animation: diRiseIn 0.5s var(--spring-soft) backwards;
-}
-
-.di-stagger > :nth-child(2),
-.ic-control-stack > :nth-child(2),
-.ic-toggles-grid > :nth-child(2),
-.island-menu-grid > :nth-child(2) { animation-delay: 35ms; }
-
-.di-stagger > :nth-child(3),
-.ic-control-stack > :nth-child(3),
-.ic-toggles-grid > :nth-child(3),
-.island-menu-grid > :nth-child(3) { animation-delay: 70ms; }
-
-.di-stagger > :nth-child(4),
-.ic-toggles-grid > :nth-child(4),
-.island-menu-grid > :nth-child(4) { animation-delay: 105ms; }
-
-.di-stagger > :nth-child(5),
-.ic-toggles-grid > :nth-child(5),
-.island-menu-grid > :nth-child(5) { animation-delay: 140ms; }
-
-.di-stagger > :nth-child(n + 6),
-.ic-toggles-grid > :nth-child(n + 6),
-.island-menu-grid > :nth-child(n + 6) { animation-delay: 175ms; }
 
 /* La feuille de périphériques a sa propre animation. */
 body .di-stagger > .mic-sheet {

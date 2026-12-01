@@ -39,13 +39,12 @@
     corner-shape: squircle;
     overflow: hidden;
     outline: none;
-    animation: settings-in 0.22s ease-out;
+    animation: settings-in 0.18s ease-out;
 }
 
-/* Apparition une fois la capsule posée (les Réglages sont montés après son ressort). */
 @keyframes settings-in {
     from {
-        opacity: 0;
+        opacity: .5;
     }
 }
 
@@ -87,17 +86,13 @@ button {
     opacity: var(--settings-cover-opacity, .45);
 }
 
-:host([data-island-material='holo']:not([data-eco-mode])) .backdrop::before {
+:host(:not([data-eco-mode], [data-island-material='metal'])) .backdrop::before {
     content: '';
-    background: var(--island-holo-reflection);
-    background-size: 300% 300%;
-    opacity: .9;
+    background: var(--glass-reflection);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    :host([data-island-material='holo']:not([data-eco-mode]):not([data-motion='sober'])) .backdrop::before {
-        animation: holoGradientShift 6s ease infinite;
-    }
+:host([data-island-material='holo']:not([data-eco-mode])) .backdrop::before {
+    background: var(--island-holo-reflection);
 }
 
 :host([data-grain]:not([data-grain='none']):not([data-eco-mode])) .backdrop::after {
@@ -175,7 +170,9 @@ button {
 }
 
 .nav-item.is-active {
-    background: var(--fill-hover);
+    background: color-mix(in srgb, var(--accent) 15%, rgb(10 12 23 / 62%));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent),
+        inset 0 1px rgb(235 241 255 / 13%);
 }
 
 /* Icônes de la barre latérale : monochromes, même taille, couleur d'accent quand la page est ouverte. */
@@ -397,6 +394,16 @@ button {
 .settings-root.is-instant,
 .page.is-instant {
     animation: none;
+}
+
+:host(:is([data-motion='sober'], [data-eco-mode])) :is(.settings-root, .page) {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .settings-root, .page {
+        animation: none;
+    }
 }
 
 .content.is-scrolled .page {
@@ -1294,7 +1301,7 @@ div.profile {
     corner-shape: squircle;
     background: var(--island-glass-bg);
     box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.16),
+        var(--glass-rim),
         0 8px 24px rgba(0, 0, 0, 0.42),
         0 0 calc(var(--pv-glow-size) * 0.8) rgba(var(--pv-glow-rgb), 0.42),
         0 0 calc(var(--pv-glow-size) * 1.8) rgba(var(--pv-glow-rgb), 0.22),
@@ -1310,11 +1317,17 @@ div.profile {
     background: var(--island-holo-bg);
 }
 
-.island-preview[data-material='holo'] .island-preview-capsule::before {
+.island-preview:not([data-material='metal']) .island-preview-capsule::before {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(45deg, rgba(0, 243, 255, 0.14), rgba(188, 19, 254, 0.14), rgba(255, 45, 85, 0.14));
+    background: var(--glass-reflection);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.island-preview[data-material='holo'] .island-preview-capsule::before {
+    background: var(--island-holo-reflection);
 }
 
 .island-preview[data-grain='light'] .island-preview-capsule::after,
@@ -1409,33 +1422,35 @@ div.profile {
  * et le défilement des pages traînait derrière le doigt. Ici, le même aspect en CSS statique :
  * un voile translucide, un liseré et un reflet haut. Rien ne se recalcule au défilement. */
 .glass {
-    background: rgba(255, 255, 255, 0.085);
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 6px 18px rgba(0, 0, 0, 0.18);
+    background: var(--glass-tile);
+    border: 1px solid rgb(225 230 255 / 8%);
+    box-shadow: var(--glass-tile-rim), 0 5px 16px rgb(3 5 12 / 16%);
 }
 
 .sidebar.glass {
     border-radius: var(--shell-radius-compact, 28px);
-    background: rgba(24, 24, 28, 0.66);
+    background-color: rgb(12 14 25 / 68%);
 }
 
 .card-surface.glass {
     border-radius: 16px;
-    background: rgba(24, 24, 28, 0.5);
+    background: rgb(15 17 29 / 62%);
 }
 
 .button.glass {
     border-radius: 999px;
     cursor: pointer;
-    transition: background 0.15s ease, transform 0.15s ease;
+    transition: background-color 0.15s ease, scale 0.15s var(--glass-ease);
 }
 
 .button.glass:hover {
     background: rgba(255, 255, 255, 0.16);
 }
 
-.button.glass:active {
-    transform: scale(0.97);
+@media (prefers-reduced-motion: no-preference) {
+    :host(:not([data-motion='sober'], [data-eco-mode])) .button.glass:not(:disabled):active {
+        scale: .96;
+    }
 }
 
 /* Interrupteur (iOS) : piste, bouton rond et couleur « activé ». */

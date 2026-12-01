@@ -64,7 +64,7 @@ export function mountSettings(host, { page, detached = false, instant = false, o
     const reactRoot = createRoot(container);
     let request = null;
     const render = () => reactRoot.render(
-        <App host={host} initialPage={page} pageRequest={request} detached={detached} instant={instant} onBack={onBack} onClose={onClose} onTransfer={onTransfer} />,
+        <App host={host} initialPage={page} pageRequest={request} detached={detached} onBack={onBack} onClose={onClose} onTransfer={onTransfer} />,
     );
     // Rendu synchrone : la vue est complète dès l'image suivante (pas de cadre vide).
     flushSync(render);

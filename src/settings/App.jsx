@@ -61,7 +61,7 @@ const SEARCH_TERMS = {
 };
 const searchText = (value) => value.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
 
-export default function App({ host, initialPage, pageRequest, detached = false, instant = false, onBack, onClose, onTransfer }) {
+export default function App({ host, initialPage, pageRequest, detached = false, onBack, onClose, onTransfer }) {
     const store = useSettings(detached);
     const [persistence, setPersistence] = useState(getSettingsPersistence);
     const [actionError, setActionError] = useState('');
@@ -74,7 +74,7 @@ export default function App({ host, initialPage, pageRequest, detached = false, 
     const [{ pageId, animatePage }, setPageView] = useState(() => {
         const saved = localStorage.getItem('liquid_settings_page');
         const pageId = knownPage(initialPage) ? initialPage : knownPage(saved) ? saved : 'general';
-        return { pageId, animatePage: !instant };
+        return { pageId, animatePage: false };
     });
     const page = PAGES.find((item) => item.id === pageId) ?? PAGES[0];
     const group = GROUPS.find((item) => item.pages.includes(page.id));

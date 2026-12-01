@@ -23,13 +23,19 @@
 }
 
 .island-menu-item .module-art {
+    --module-size: 40px;
+    font-size: 25px;
+    border-radius: calc(13px * var(--corner-k, 1));
+    corner-shape: squircle;
     transition: background-color .2s, box-shadow .2s;
 }
-.island-menu-item:hover .module-art,
-.island-menu-item:focus-visible .module-art {
-    background: rgba(255, 255, 255, .10);
-    box-shadow: inset 0 1px rgba(255, 255, 255, .12);
+
+body:not(.eco-mode) .island-menu-item .module-art {
+    background: var(--glass-tile);
+    box-shadow: var(--glass-tile-rim), 0 3px 8px rgb(3 5 12 / 15%);
 }
-.island-menu-item:active .module-art {
-    background: rgba(255, 255, 255, .16);
+
+body:not(.eco-mode) .island-menu-item:is(:hover, :focus-visible) .module-art {
+    background-color: rgb(133 150 198 / 25%);
+    box-shadow: var(--glass-tile-rim), 0 4px 10px rgb(3 5 12 / 22%);
 }
