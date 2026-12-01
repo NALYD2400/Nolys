@@ -13,3 +13,10 @@ test('une restauration invalide un écho déjà reçu ou retardé, puis accepte 
     assert.equal(isCurrentConfigEvent({ motion: 'fluid' }), true);
     assert.equal(isCurrentConfigEvent({ _uiSequence: { source: 'another-window', revision: 1 } }), true);
 });
+
+test('la fenêtre détachée ne réapplique pas une ancienne valeur reçue en retard', () => {
+    const config = revision => ({ _uiSequence: { source: 'detached-settings', revision } });
+    assert.equal(isCurrentConfigEvent(config(7)), true);
+    assert.equal(isCurrentConfigEvent(config(6)), false);
+    assert.equal(isCurrentConfigEvent(config(7)), true);
+});

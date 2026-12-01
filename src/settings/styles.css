@@ -32,12 +32,12 @@
 }
 
 .settings-root {
+    position: relative;
     height: 100%;
     /* Même squircle que la coque de l'Island (base.css, --corner-k). */
     border-radius: calc(var(--radius-window) * var(--corner-k, 1));
     corner-shape: squircle;
     overflow: hidden;
-    background: #161618;
     outline: none;
     animation: settings-in 0.22s ease-out;
 }
@@ -65,54 +65,50 @@ button {
     grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
 }
 
-.backdrop {
-    overflow: hidden;
-    background: #161618;
-}
-
-.backdrop-cover,
-.backdrop-default {
-    position: absolute;
-    inset: -60px;
-    width: calc(100% + 120px);
-    height: calc(100% + 120px);
-    object-fit: cover;
-    filter: blur(var(--backdrop-blur)) saturate(1.5);
-    opacity: 0.55;
-    transition: opacity var(--motion-fallback, 0.6s) ease;
-}
-
-.backdrop-default {
-    /* Sans pochette : nappes de la couleur d'accent du thème (cuivre par défaut). */
-    background:
-        radial-gradient(40% 50% at 15% 20%, color-mix(in srgb, var(--accent) 45%, #161618) 0%, transparent 70%),
-        radial-gradient(45% 55% at 85% 80%, color-mix(in srgb, var(--accent) 18%, #2a2a2e) 0%, transparent 70%),
-        radial-gradient(30% 40% at 70% 15%, color-mix(in srgb, var(--accent) 60%, #161618) 0%, transparent 70%);
-    opacity: 0.9;
-}
-
-/* Voile sombre, légèrement teinté par l'accent en haut de la fenêtre. */
-.backdrop-shade {
+.backdrop,
+.backdrop::before,
+.backdrop::after {
     position: absolute;
     inset: 0;
-    background:
-        radial-gradient(70% 55% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, transparent 70%),
-        linear-gradient(180deg, rgba(14, 14, 16, 0.35) 0%, rgba(14, 14, 16, 0.7) 100%);
+    pointer-events: none;
 }
 
-/* Matière du thème, reprise par le fond (et donc par le verre des cartes qui le réfracte). */
-:host([data-material='metal']) .backdrop-shade {
-    background:
-        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.018) 0px, rgba(255, 255, 255, 0.018) 1px, transparent 1px, transparent 4px),
-        radial-gradient(70% 55% at 50% 0%, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 70%),
-        linear-gradient(180deg, rgba(16, 16, 18, 0.5) 0%, rgba(14, 14, 16, 0.82) 100%);
+.backdrop {
+    overflow: hidden;
 }
 
-:host([data-material='holo']) .backdrop-shade {
-    background:
-        linear-gradient(135deg, rgba(0, 243, 255, 0.07) 0%, rgba(188, 19, 254, 0.07) 50%, rgba(255, 45, 85, 0.06) 100%),
-        radial-gradient(70% 55% at 50% 0%, color-mix(in srgb, var(--accent) 12%, transparent) 0%, transparent 70%),
-        linear-gradient(180deg, rgba(12, 10, 24, 0.4) 0%, rgba(12, 10, 24, 0.74) 100%);
+.backdrop-cover {
+    position: absolute;
+    inset: -40px;
+    width: calc(100% + 80px);
+    height: calc(100% + 80px);
+    object-fit: cover;
+    filter: blur(var(--settings-cover-blur, 24px)) saturate(180%);
+    opacity: var(--settings-cover-opacity, .45);
+}
+
+:host([data-island-material='holo']:not([data-eco-mode])) .backdrop::before {
+    content: '';
+    background: var(--island-holo-reflection);
+    background-size: 300% 300%;
+    opacity: .9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :host([data-island-material='holo']:not([data-eco-mode]):not([data-motion='sober'])) .backdrop::before {
+        animation: holoGradientShift 6s ease infinite;
+    }
+}
+
+:host([data-grain]:not([data-grain='none']):not([data-eco-mode])) .backdrop::after {
+    content: '';
+    background: var(--island-noise);
+    mix-blend-mode: overlay;
+    opacity: var(--settings-grain-opacity, .038);
+}
+
+:host([data-grain='medium']) {
+    --settings-grain-opacity: .075;
 }
 
 /* ---------------------------------------------------------------- Barre latérale */
@@ -155,6 +151,7 @@ button {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    overflow: auto;
 }
 
 .nav-item {
@@ -200,6 +197,75 @@ button {
 .nav-item:focus-visible {
     outline: 2px solid rgb(from var(--accent) r g b / 0.75);
     outline-offset: -2px;
+}
+
+:host(#detached-settings) .sidebar-header,
+:host(#detached-settings) .content-header {
+    cursor: move;
+}
+
+:host(#detached-settings) {
+    background: var(--island-bg);
+    backdrop-filter: blur(var(--island-blur));
+}
+
+:host(#detached-settings[data-eco-mode]) {
+    backdrop-filter: none;
+}
+
+:host(#detached-settings) .window {
+    --sidebar-width: var(--detached-sidebar, 184px);
+}
+
+.settings-search {
+    width: 100%;
+    min-width: 0;
+    padding: 7px 8px;
+    border: 1px solid var(--separator);
+    border-radius: 9px;
+    background: var(--fill);
+    color: var(--text);
+    font: inherit;
+}
+
+.settings-search::placeholder,
+.search-empty {
+    color: var(--text-secondary);
+}
+
+.search-empty {
+    margin: 4px 7px;
+}
+
+.settings-subnav.segmented {
+    flex-wrap: wrap;
+    max-width: 100%;
+    margin-bottom: 12px;
+    padding: 3px;
+    border: 1px solid var(--separator);
+    border-radius: 14px;
+    background: rgb(12 12 16 / 32%);
+}
+
+.settings-subnav .segment {
+    min-height: 28px;
+    padding-inline: 9px;
+    border-radius: 10px;
+}
+
+.settings-subnav .segment:hover {
+    background: var(--fill);
+}
+
+.settings-subnav .segment.is-selected {
+    color: var(--accent);
+    background: rgb(from var(--accent) r g b / 16%);
+    box-shadow: inset 0 0 0 1px rgb(from var(--accent) r g b / 22%);
+}
+
+.round-btn.transfer-btn {
+    color: var(--accent);
+    border-color: rgb(from var(--accent) r g b / 32%);
 }
 
 /* Tailles optiques : à 17 px, certains dessins font 11 px d'encre et d'autres 16 px. */
@@ -248,55 +314,6 @@ button {
 /* Fond de la vue recopié sous le titre, aligné pixel pour pixel sur l'original (la
  * colonne du contenu commence après la barre latérale). Il dépasse un peu sous l'en-tête en s'estompant :
  * les cartes qui remontent disparaissent en fondu, sans bandeau ni trait. */
-.header-backdrop {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 72px; /* en-tête (54 px) + fondu de 18 px */
-    z-index: 1;
-    overflow: hidden;
-    pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
-    mask-image: linear-gradient(to bottom, #000 calc(100% - 18px), transparent 100%);
-    opacity: 0;
-    transition: opacity var(--motion-press) ease;
-}
-
-.header-backdrop-inner,
-.footer-backdrop-inner {
-    position: absolute;
-    top: 0;
-    left: calc(-1 * var(--sidebar-width));
-    /* Taille de la vue, posée sur l'hôte par l'Island (base.css). */
-    width: var(--panel-width, 680px);
-    height: var(--panel-height, 524px);
-    overflow: hidden;
-    background: #161618;
-}
-
-.footer-backdrop {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 22px;
-    z-index: 1;
-    overflow: hidden;
-    pointer-events: none;
-    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px);
-    mask-image: linear-gradient(to bottom, transparent, #000 12px);
-}
-
-.footer-backdrop-inner {
-    top: auto;
-    bottom: 0;
-}
-
-.content.is-scrolled .header-backdrop {
-    opacity: 1;
-}
-
 .content-header h1 {
     margin: 0;
     font-size: 19px;
@@ -351,6 +368,18 @@ button {
     outline-offset: 2px;
 }
 
+.round-btn.transfer-btn {
+    display: flex;
+    width: auto;
+    padding-inline: 8px;
+    gap: 5px;
+    border-radius: 999px;
+}
+
+.transfer-btn span {
+    font-size: 11px;
+}
+
 .page {
     flex: 1;
     min-width: 0;
@@ -365,6 +394,15 @@ button {
 }
 
 /* Barre de défilement discrète : fine, sans rail, visible seulement au survol de la page. */
+.settings-root.is-instant,
+.page.is-instant {
+    animation: none;
+}
+
+.content.is-scrolled .page {
+    mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 18px), transparent);
+}
+
 .page::-webkit-scrollbar {
     width: 6px;
 }
@@ -1577,8 +1615,6 @@ div.profile {
 }
 
 .backdrop {
-    position: absolute;
-    inset: 0;
     z-index: 0;
 }
 

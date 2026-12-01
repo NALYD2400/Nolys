@@ -31,7 +31,7 @@ const restoreValues = values => { for (const key of Object.keys(localStorage)) i
 
 const SEND_INTERVAL_MS = 33;
 
-export function useSettings() {
+export function useSettings(detached = false) {
     const [settings, setSettings] = useState(loadSettings);
     const [customProfiles, setCustomProfiles] = useState(loadCustomProfiles);
     const pending = useRef(null);
@@ -57,6 +57,18 @@ export function useSettings() {
         if (timer.current) clearTimeout(timer.current);
         flush();
     }, [flush]);
+
+    useEffect(() => {
+        if (!detached) return undefined;
+        const sync = (event) => {
+            if (!pending.current && (event.key === 'island_standalone_config' || event.key === 'liquid_menus'
+                || event.key === 'liquid_eco_mode' || event.key === 'liquid_idle_compact_mode')) {
+                setSettings(loadSettings());
+            }
+        };
+        window.addEventListener('storage', sync);
+        return () => window.removeEventListener('storage', sync);
+    }, [detached]);
 
     /** Modifie un ou plusieurs réglages. Toute modification manuelle sort du profil actif. */
     const update = useCallback((patch) => {
@@ -204,6 +216,8 @@ export function useSettings() {
     return useMemo(() => ({
         settings,
         update,
+        flush,
+        detached,
         customProfiles,
         applyQuickProfile,
         applyCustomProfile,
@@ -214,7 +228,7 @@ export function useSettings() {
         resetPage, recoverImport,
         hotkeyConflicts,
         setHotkeys,
-    }), [settings, update, customProfiles, applyQuickProfile, applyCustomProfile, saveCurrentAsProfile, deleteProfile, exportSettings, importSettings, resetPage, recoverImport, hotkeyConflicts, setHotkeys]);
+    }), [settings, update, flush, detached, customProfiles, applyQuickProfile, applyCustomProfile, saveCurrentAsProfile, deleteProfile, exportSettings, importSettings, resetPage, recoverImport, hotkeyConflicts, setHotkeys]);
 }
 
 /**

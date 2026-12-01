@@ -277,7 +277,7 @@ export const eventMethods = {
                 this.activeMixerSlider = null;
             }
             this.closeContextMenu();
-            this.collapseIsland();
+            if (!this._settingsDetaching && !this._settingsDetached) this.collapseIsland();
         });
 
         this.content.addEventListener('keydown', (e) => {

@@ -24,7 +24,6 @@
     corner-shape: squircle;
     background: var(--island-bg);
     backdrop-filter: blur(var(--island-blur));
-    -webkit-backdrop-filter: blur(var(--island-blur));
     border: 0.5px solid color-mix(in srgb, var(--menu-accent) 30%, rgba(255, 255, 255, 0.16));
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.18),
@@ -64,7 +63,6 @@
 
 body.eco-mode .context-menu {
     backdrop-filter: none;
-    -webkit-backdrop-filter: none;
 }
 
 @keyframes menuOpen {
@@ -291,7 +289,6 @@ body.motion-sober .context-menu {
     bottom: 0;
     background: rgba(10, 10, 15, 0.4);
     backdrop-filter: blur(var(--island-blur)) saturate(120%);
-    -webkit-backdrop-filter: blur(var(--island-blur)) saturate(120%);
     border-radius: calc(20px * var(--corner-k, 1));
     corner-shape: squircle;
     display: flex;

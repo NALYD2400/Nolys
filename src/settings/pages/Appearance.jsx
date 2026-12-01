@@ -19,8 +19,9 @@ export default function Appearance({ store }) {
                 <ChoiceGrid value={settings.materialStyle} options={MATERIAL_OPTIONS} onChange={(materialStyle) => update({ materialStyle })} />
                 <SliderRow
                     label="Opacité"
-                    description="Transparence du fond de l’Island, des bulles d’activité et du menu du clic droit."
+                    description="Transparence de l’Island, des Réglages, des bulles d’activité et du menu du clic droit."
                     value={settings.opacity}
+                    live
                     min={50}
                     max={100}
                     format={(v) => `${Math.round(v)} %`}
@@ -29,8 +30,9 @@ export default function Appearance({ store }) {
                 />
                 <SliderRow
                     label="Flou de la pochette"
-                    description="Pochette floutée derrière la pilule et le lecteur."
+                    description="Pochette floutée derrière la pilule, le lecteur et les Réglages."
                     value={settings.blur}
+                    live
                     min={0}
                     max={50}
                     format={(v) => `${Math.round(v)} px`}
@@ -70,6 +72,7 @@ export default function Appearance({ store }) {
                         <SliderRow
                             label="Part de la pochette"
                             value={settings.glowBlend}
+                            live={store.detached}
                             min={0}
                             max={100}
                             format={(v) => `${Math.round(v)} %`}
@@ -80,6 +83,7 @@ export default function Appearance({ store }) {
                         label="Intensité"
                         onPreview={(v) => previewVar('--pv-glow-size', `${Math.round(v)}px`)}
                         value={settings.glowDensity}
+                        live={store.detached}
                         min={5}
                         max={50}
                         format={(v) => `${Math.round(v)} px`}

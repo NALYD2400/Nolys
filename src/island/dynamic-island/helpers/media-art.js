@@ -1,4 +1,5 @@
 import { offlineArt } from '../../../shared/privacy.js';
+import { coverBlur } from '../../../shared/island-surface.js';
 /** Pochettes, icônes d’applications et visuels de repli. */
 
 export const APP_LOGO_ART = '/assets/app-logo.png';
@@ -149,5 +150,5 @@ export function coverBlurPx(scale) {
         const value = JSON.parse(localStorage.getItem('liquid_island_config') || '{}').blur;
         if (Number.isFinite(value)) blur = value;
     } catch { /* réglage illisible : valeur par défaut */ }
-    return Math.round(blur * scale);
+    return coverBlur(blur, scale);
 }

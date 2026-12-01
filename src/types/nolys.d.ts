@@ -23,6 +23,7 @@ declare global {
       webviewWindow?: {
         getCurrentWebviewWindow?: () => {
           startDragging?: () => Promise<void>;
+          minimize?: () => Promise<void>;
           listen?: <T = any>(
             event: string,
             handler: (event: { payload: T }) => void
@@ -40,6 +41,11 @@ declare global {
       [key: string]: any;
     };
     __NOLYS_UI_SETTINGS__?: Record<string, string>;
+    __NOLYS_DETACHED_SETTINGS__?: {
+      page?: string;
+      position: { x: number; y: number };
+      size: { width: number; height: number };
+    };
     webkitAudioContext?: typeof AudioContext;
     island?: DynamicIsland;
     wm?: any;
@@ -221,7 +227,10 @@ declare module '../island/dynamic-island/DynamicIsland.js' {
     openReplay(): void;
     renderReplay(): void;
     leaveReplay(): void;
-    openSettings(page?: string): void;
+    openSettings(page?: string, options?: { instant?: boolean }): void;
+    onSettingsWindowOpened(): void;
+    onSettingsWindowClosed(page?: string): void;
+    previewDetachedSettings(page: string): void;
     toggleSettings(): void;
     renderSettings(): void;
     leaveSettings(): void;

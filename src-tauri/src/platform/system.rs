@@ -144,10 +144,7 @@ pub fn telemetry() -> Telemetry {
             };
             let second_at = Instant::now();
             let mut state = TELEMETRY.lock();
-            if state
-                .last_bytes
-                .is_none_or(|(_, _, at)| at < second_at)
-            {
+            if state.last_bytes.is_none_or(|(_, _, at)| at < second_at) {
                 state.last_bytes = Some((second_counts.0, second_counts.1, second_at));
             }
             network_rates_kb(
@@ -385,8 +382,14 @@ mod measurement_tests {
 
     #[test]
     fn network_rates_preserve_zero_and_reject_invalid_windows_or_resets() {
-        assert_eq!(network_rates_kb((100, 50), (100, 50), 1.0), Some((0.0, 0.0)));
-        assert_eq!(network_rates_kb((1000, 500), (3048, 1012), 0.5), Some((4.0, 1.0)));
+        assert_eq!(
+            network_rates_kb((100, 50), (100, 50), 1.0),
+            Some((0.0, 0.0))
+        );
+        assert_eq!(
+            network_rates_kb((1000, 500), (3048, 1012), 0.5),
+            Some((4.0, 1.0))
+        );
         assert_eq!(network_rates_kb((100, 50), (200, 100), 0.0), None);
         assert_eq!(network_rates_kb((100, 50), (200, 100), -0.5), None);
         assert_eq!(network_rates_kb((100, 50), (200, 100), f64::NAN), None);

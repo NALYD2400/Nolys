@@ -334,6 +334,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if (toggle) window.island.toggleSettings();
         else window.island.openSettings();
     });
+    native.listen('settings-window-opened', () => window.island?.onSettingsWindowOpened());
+    native.listen('settings-window-closed', () => window.island?.onSettingsWindowClosed());
+    native.listen('settings-window-attached', (page) => window.island?.onSettingsWindowClosed(page));
+    window.addEventListener('storage', (event) => {
+        if (event.key === 'liquid_settings_page' && event.newValue) window.island?.previewDetachedSettings(event.newValue);
+    });
 
     // Raccourcis « ouvrir le lecteur / centre de contrôle / retour micro » : même ouverture que le clic droit.
     ipcRenderer.on('shortcut-open-mode', (event, mode) => {

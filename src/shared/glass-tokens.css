@@ -12,7 +12,6 @@
     --island-blur: 16px;
     --sheet-blur: 18px;
     --cover-blur: 24px;
-    --backdrop-blur: 48px;
     --chip-blur: 8px;
     --panel-blur: 12px;
     --glass-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -24,14 +23,29 @@
     --motion-fallback: 0.6s;
 }
 
-:root, .island-preview {
+:root, :host, .island-preview {
     --island-glass-bg: rgb(10 10 15 / var(--island-opacity));
     --island-metal-bg:
         repeating-linear-gradient(90deg, rgb(255 255 255 / .012) 0px, rgb(255 255 255 / .012) 1px, transparent 1px, transparent 4px),
         linear-gradient(135deg, rgb(16 16 18 / var(--island-opacity)), rgb(26 26 29 / var(--island-opacity)), rgb(18 18 20 / var(--island-opacity)));
     --island-holo-bg: linear-gradient(135deg, rgb(12 10 24 / var(--island-opacity)), rgb(18 12 36 / var(--island-opacity)));
+    --island-noise: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='1' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    --island-holo-reflection: linear-gradient(45deg, rgb(0 243 255 / 14%), rgb(188 19 254 / 14%), rgb(255 45 85 / 14%), rgb(0 243 255 / 14%));
 }
 
-:root, body.eco-mode { --island-bg: var(--island-glass-bg); }
-:root[data-island-material="metal"] { --island-bg: var(--island-metal-bg); }
-:root[data-island-material="holo"] { --island-bg: var(--island-holo-bg); }
+:root, :host, body.eco-mode {
+    --island-bg: var(--island-glass-bg);
+}
+
+:root[data-island-material="metal"], :host([data-island-material="metal"]:not([data-eco-mode])) {
+    --island-bg: var(--island-metal-bg);
+}
+
+:root[data-island-material="holo"], :host([data-island-material="holo"]:not([data-eco-mode])) {
+    --island-bg: var(--island-holo-bg);
+}
+
+@keyframes holoGradientShift {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+}

@@ -50,6 +50,7 @@ export default function Island({ store }) {
                         label="Largeur maximale"
                         description="La pilule s’adapte au titre jusqu’à cette largeur."
                         value={settings.pillMaxWidth}
+                        live={store.detached}
                         min={180}
                         max={340}
                         step={10}
@@ -79,6 +80,7 @@ export default function Island({ store }) {
                     <SliderRow
                         label="Nombre de barres"
                         value={settings.vizBars}
+                        live={store.detached}
                         min={3}
                         max={9}
                         step={1}
@@ -115,6 +117,7 @@ export default function Island({ store }) {
                         label="Intensité"
                         description="Amplitude du mouvement. Le volume, lui, est déjà compensé automatiquement."
                         value={sensitivityToIntensity(settings.visualizerSensitivity)}
+                        live={store.detached}
                         min={20}
                         max={200}
                         step={5}
@@ -129,6 +132,7 @@ export default function Island({ store }) {
                     label="Pochette en fond du lecteur"
                     description="0 % : fond uni ; 100 % : pochette bien visible."
                     value={settings.playerCoverBg}
+                    live={store.detached}
                     min={0}
                     max={100}
                     step={5}

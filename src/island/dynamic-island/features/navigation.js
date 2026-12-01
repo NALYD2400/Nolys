@@ -185,7 +185,6 @@ export const navigationMethods = {
             this.openLibrary();
             return;
         }
-        // Les Réglages s'ouvrent dans l'Island (views/settings.js), plus dans une fenêtre à part.
         if (mode === 'settings') {
             this.openSettings(page);
             return;

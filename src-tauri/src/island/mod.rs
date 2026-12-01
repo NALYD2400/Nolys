@@ -4,6 +4,7 @@ pub mod displays;
 pub mod drag;
 pub mod hit_test;
 pub mod layout;
+pub mod settings_window;
 
 use std::sync::{atomic::Ordering, Mutex};
 use std::time::{Duration, Instant};
@@ -25,7 +26,13 @@ pub fn window(app: &AppHandle) -> Option<WebviewWindow> {
 
 /// `legacy_settings` : script optionnel qui réinjecte les réglages de la version Electron.
 pub fn create(app: &AppHandle, legacy_settings: Option<String>) -> tauri::Result<WebviewWindow> {
-    let layout = app.state::<AppState>().layout.lock().clone();
+    let state = app.state::<AppState>();
+    let preferences = app.state::<crate::ui_settings::Store>();
+    state.hide_in_fullscreen.store(
+        preferences.get("liquid_game_detection_enabled").as_deref() != Some("false"),
+        Ordering::SeqCst,
+    );
+    let layout = state.layout.lock().clone();
     let mut viewport = layout::window_viewport(
         &layout,
         layout::target_monitor(app, &layout.display_id)
@@ -475,6 +482,22 @@ pub fn toggle_visibility(app: &AppHandle, reason: &str) {
 /// le clavier (Échap) agit tout de suite et cliquer ailleurs la replie. `toggle` : un second
 /// appui du raccourci referme les Réglages (décidé par l'interface, qui connaît son mode).
 pub fn open_settings(app: &AppHandle, toggle: bool) {
+    if let Some(window) = app.get_webview_window(settings_window::LABEL) {
+        if window.is_visible().unwrap_or(false) {
+            if toggle && window.is_focused().unwrap_or(false) {
+                let _ = window.emit_to(settings_window::LABEL, "settings-window-dismiss", ());
+            } else {
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }
+        return;
+    }
+    focus_for_settings(app);
+    let _ = app.emit_to(LABEL, events::OPEN_SETTINGS, toggle);
+}
+
+fn focus_for_settings(app: &AppHandle) {
     let state = app.state::<AppState>();
     let Some(window) = window(app) else { return };
     state.hidden_by_user.store(false, Ordering::SeqCst);
@@ -487,7 +510,6 @@ pub fn open_settings(app: &AppHandle, toggle: bool) {
     }
     let _ = window.set_focus();
     sync_native_state(app);
-    let _ = app.emit_to(LABEL, events::OPEN_SETTINGS, toggle);
 }
 
 pub fn set_layout_edit_mode(app: &AppHandle, enabled: bool) {

@@ -21,6 +21,7 @@ export default defineConfig({
         rollupOptions: {
             input: {
                 island: resolve(import.meta.dirname, 'src/island/index.html'),
+                settings: resolve(import.meta.dirname, 'src/settings/index.html'),
             },
         },
     },

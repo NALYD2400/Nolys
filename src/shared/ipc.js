@@ -118,4 +118,5 @@ export const native = {
     listen: (channel, callback) => currentWindow.listen(channel, event => callback(event.payload)),
     fileSrc: (path) => path ? tauri.core.convertFileSrc(path) : '',
     startDragging: () => currentWindow.startDragging(),
+    minimize: () => currentWindow.minimize(),
 };

@@ -3,6 +3,7 @@ import { offlineArt } from '../../../shared/privacy.js';
 /** Couleurs extraites de la pochette et thème dynamique. */
 import { ThemeService } from '../../../services/ThemeService.js';
 import { publishCover } from '../../../shared/cover-bus.js';
+import { playerCoverOpacity } from '../../../shared/island-surface.js';
 import { blendHexColors, hexToRgb, rgbToHex } from '../helpers/color.js';
 import { coverBlurPx, getDisplayMediaArt, getRawDisplayMediaArt, isSocialFallbackIcon } from '../helpers/media-art.js';
 import { getMusicHistoryKey } from '../helpers/music-search.js';
@@ -348,8 +349,7 @@ export const coverThemeMethods = {
 
     /** Opacité de la pochette floutée dans l'Island ouverte (réglage « Pochette en fond du lecteur »). */
     getPlayerCoverOpacity() {
-        const percent = Number(this._islandConfig?.playerCoverBg);
-        return (Number.isFinite(percent) ? Math.max(0, Math.min(100, percent)) : 50) * 0.009;
+        return playerCoverOpacity(this._islandConfig?.playerCoverBg);
     },
 
     syncCoverReadability() {
@@ -373,6 +373,9 @@ export const coverThemeMethods = {
         if (data && effectiveArt && effectiveArt.length > 0) {
             // Apply cover theme colors to root CSS globally
             this.applyCoverTheme();
+            if (!this._coverColors || localStorage.getItem('liquid_cover_color_sync') === 'false') {
+                publishCover({ cover: effectiveArt });
+            }
             
             // Set blurred background cover on the island if expanded
             if (this.isExpanded && bgLayer) {

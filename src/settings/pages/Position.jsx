@@ -1,14 +1,14 @@
 import { Button, Card, Row, Select } from '../components/controls.jsx';
 import { useLayout } from '../state/useSettings.js';
 
-export default function Position() {
-    const { layout, displays, stepScale, setDisplay, toggleEditMode, recenter } = useLayout();
+export default function Position({ store }) {
+    const { layout, editMode, displays, stepScale, setDisplay, toggleEditMode, recenter } = useLayout();
     const displayOptions = displays.map((display) => ({ value: display.id, label: display.label, icon: 'ph-monitor' }));
     const scale = Math.round((layout.scale || 1) * 100);
 
     return (
         <>
-            <Card footer="Les Réglages suivent la taille de l’Island.">
+            <Card footer={store.detached ? undefined : 'Les Réglages suivent la taille de l’Island.'}>
                 {displayOptions.length > 1 && (
                     <Row label="Écran">
                         <Select title="Écrans" value={layout.displayId} options={displayOptions} onChange={setDisplay} />
@@ -25,9 +25,9 @@ export default function Position() {
                 </Row>
             </Card>
 
-            <Card footer="Les Réglages se referment pendant le placement et reviennent ici une fois terminé.">
+            <Card footer={store.detached ? undefined : 'Les Réglages se referment pendant le placement et reviennent ici une fois terminé.'}>
                 <Row label="Déplacer l’Island" description="Aussi par clic droit sur l’Island.">
-                    <Button icon="ph-hand-grabbing" onClick={toggleEditMode}>Déplacer</Button>
+                    <Button icon="ph-hand-grabbing" onClick={toggleEditMode}>{editMode ? 'Terminer' : 'Déplacer'}</Button>
                 </Row>
                 <Row label="Recentrer" description="En haut, au centre, sans changer la taille.">
                     <Button icon="ph-arrows-in-cardinal" onClick={recenter}>Recentrer</Button>

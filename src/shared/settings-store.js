@@ -35,7 +35,7 @@ function publishPersistence(status, error = '') {
 
 export const isSyncedKey = (key) => typeof key === 'string' && (key.startsWith('liquid_') || key === 'island_standalone_config');
 
-export function installSettingsStore({ storage, session, snapshot, invoke, proto }) {
+export function installSettingsStore({ storage, session, snapshot, invoke, proto, reuseStorage = false }) {
     if (!storage || !proto || !snapshot || typeof invoke !== 'function') return false;
     const { setItem, removeItem, clear } = proto;
 
@@ -81,9 +81,9 @@ export function installSettingsStore({ storage, session, snapshot, invoke, proto
     // le localStorage contient déjà les valeurs, plus récentes que l'instantané injecté.
     let firstLoad = true;
     try {
-        firstLoad = session?.getItem(LOADED_KEY) !== '1';
+        firstLoad = !reuseStorage && session?.getItem(LOADED_KEY) !== '1';
         session?.setItem(LOADED_KEY, '1');
-    } catch { /* pas de sessionStorage : on reprend le fichier à chaque fois */ }
+    } catch { firstLoad = !reuseStorage; }
 
     if (firstLoad && snapshot.initialized) {
         const values = snapshot.values || {};
@@ -145,6 +145,7 @@ if (typeof window !== 'undefined' && typeof Storage !== 'undefined') {
             snapshot: window.__NOLYS_UI_SETTINGS__,
             invoke: window.__TAURI__?.core?.invoke,
             proto: Storage.prototype,
+            reuseStorage: Boolean(window.__NOLYS_DETACHED_SETTINGS__),
         });
     } catch (error) {
         console.warn('[Settings] Stockage fichier indisponible :', error);
